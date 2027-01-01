@@ -30,6 +30,8 @@ Set ALFRED_TEST_RECOVERY=1 for the extended backup and recovery fixture with an 
 
 Optional network check --verify-sources probes six download URLs. Optional --bench-chat runs inference on local weights. Run tests/voice.ps1 with FFmpeg on PATH and the optional Bengali packs installed. Inspect build/voice.txt and build/listen.txt. Timings vary with CPU, drivers, voice settings, cache warmth and selected models.
 
+To test HTTP range recovery, place the pinned upstream llama and Piper archives at build/assets/llama.zip and build/assets/piper.zip. Install all three optional packs, then run tests/resume.ps1 on a development checkout. This opt-in online test compiles the production Assets.cs in isolation and creates temporary copies under build/resume-*. Reserve at least 4 GB free disk. It truncates each copy by 1 KiB, runs real downloads, checks integrity and validates a repeat installation. Servers may send full files. Remove only the generated test directory after verification.
+
 ## Release checklist
 
 Inspect the diff, changed licenses and payload allowlist. Only versioned release executables use the release LFS rule. Check that Git stores an LFS pointer, inspect the JSON manifest and verify the SHA-256 against a fresh download after pushing. Keep prior tags and history. Do not publish the working profile or build directory. Before broadly distributing, follow [release gates](NEXT_STEPS.md).
