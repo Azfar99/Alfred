@@ -121,7 +121,12 @@ namespace Alfred {
                db.Rows("SELECT name FROM sqlite_master WHERE type='table' AND name=?",table).Count!=1)
                 throw new IOException("Unexpected journal schema. Preserve the original and verify the backup.");
         }
+        static readonly HashSet<string> EventKinds=new HashSet<string>(new[]{
+            "permission.allow","permission.deny","skill.run","desktop.preferences","chat.save","chat.delete",
+            "backup.created","backup.imported","memory.delete","memory.export","memory.clear","skill.install",
+            "skill.toggle","mcp.toggle","mcp.status"});
         public void Audit(string code){
+            if(!EventKinds.Contains(code))throw new ArgumentException("Unrecognized audit event.");
             if(!Regex.IsMatch(code,@"\A[a-z.-]{1,35}\z"))throw new ArgumentException("Invalid event code.");
             using(var db=new Sql(file))db.Transaction(delegate{
                 db.Rows("INSERT INTO events(stamp,kind) VALUES(?,?)",DateTime.UtcNow.ToString("s"),code);

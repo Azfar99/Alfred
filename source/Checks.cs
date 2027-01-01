@@ -24,14 +24,14 @@ namespace Alfred {
             Reject(delegate{j.Save(project,new[]{test[0],test[0]});});
             Expect(j.Find(project,"",0).Count==1,"write rollback");
             var time=Stopwatch.StartNew();for(int i=0;i<15;i++)Expect(j.Open(project,id)[0].content=="ঢাকা test","Unicode");
-            time.Stop();j.Audit("test.pass");Reject(delegate{j.Audit("invalid event contains private input");});
+            time.Stop();j.Audit("chat.save");Reject(delegate{j.Audit("invalid event contains private input");});
             using(var db=new Sql(path)){
                 Expect(db.Rows("EXPLAIN QUERY PLAN SELECT id FROM chats WHERE scope=? ORDER BY created DESC","p").Any(row=>row[3].Contains("by_project")),"index");
                 Reject(delegate{db.Rows("INSERT INTO messages VALUES('orphan',1,'invalid')");});
                 db.Rows("DROP TABLE events");db.Rows("PRAGMA user_version=1");
             }
-            j=new Journal(dir);j.Audit("migration.ok");
-            Expect(j.Activity().Contains("migration.ok"),"migration");
+            j=new Journal(dir);j.Audit("chat.delete");
+            Expect(j.Activity().Contains("chat.delete"),"migration");
             if(Environment.GetEnvironmentVariable("ALFRED_TEST_RECOVERY")=="1"){
                 string snapshot=j.Snapshot();
                 string recovered=Path.Combine(parent,"recovered");

@@ -35,8 +35,8 @@ namespace Alfred {
                 Check(db.Rows("PRAGMA user_version")[0][0]=="3","v3");
                 db.Rows("DROP TABLE events");db.Rows("PRAGMA user_version=1");
             }
-            j=new Journal(root);j.Audit("upgrade");
-            Check(j.Activity().Contains("upgrade"),"v1 events");
+            j=new Journal(root);j.Audit("chat.save");
+            Check(j.Activity().Contains("chat.save"),"v1 events");
             using(var db=new Sql(path)){db.Rows("PRAGMA user_version=2");db.Rows("DROP INDEX by_project_recent");}
             j=new Journal(root);
             Check(j.Open(project,id)[0].content==pair[0].content,"v2 survived");
@@ -84,11 +84,11 @@ namespace Alfred {
             Check(first[0].Id==first.Select(x=>x.Id).OrderByDescending(x=>x,StringComparer.Ordinal).First(),"stable order");
             Check(Reject(delegate{j.Find(project,"test",0,new CancellationToken(true));}),"cancel");
             Check(TitleSearch.Terms(String.Join(" ",Enumerable.Range(1,50))).Length==12,"term cap");
-            j.Audit("session.test");Check(j.Activity().Contains("session.test"),"audit");
+            j.Audit("mcp.status");Check(j.Activity().Contains("mcp.status"),"audit");
             Check(Reject(delegate{j.Audit("contains a private sentence");}),"code only");
             using(var db=new Sql(path)){
                 db.Transaction(delegate{for(int i=0;i<260;i++)db.Rows("INSERT INTO events(stamp,kind) VALUES('now','fixture')");});
-                j.Audit("check");
+                j.Audit("chat.delete");
                 Check(db.Rows("SELECT count(*) FROM events")[0][0]=="250","cap");
                 Check(j.Activity().Split('\n').Length==60,"latest");
                 Check(db.Rows("EXPLAIN QUERY PLAN SELECT id FROM chats WHERE scope=? ORDER BY created DESC,id DESC LIMIT 80",project).Any(r=>r[3].Contains("by_project_recent")),"plan");
