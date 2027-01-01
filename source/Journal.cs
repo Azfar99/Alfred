@@ -3,13 +3,14 @@ using System.IO;
 using System.Linq;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Alfred {
     // Windows system SQLite. Only constant statements cross the native boundary.
-    // Parameter buffers are copied immediately. Results contain integers or ASCII.
+    // Parameter buffers are copied immediately. Read text using the exact UTF-8 byte count returned by SQLite.
     sealed class Sql : IDisposable {
         const string Lib="winsqlite3.dll";
         IntPtr db;
@@ -21,6 +22,20 @@ namespace Alfred {
         [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)]static extern IntPtr sqlite3_column_text(IntPtr stmt,int col);
         [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)]static extern int sqlite3_step(IntPtr stmt);
         [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)]static extern int sqlite3_finalize(IntPtr stmt);
+        [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)]static extern int sqlite3_column_bytes(IntPtr stmt,int col);
+        [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)]static extern int sqlite3_libversion_number();
+        internal static bool SupportsWal {get{
+            int v=sqlite3_libversion_number();
+            return v>=3051003||v==3050007||v==3044006;
+        }}
+        static string Text(IntPtr stmt,int index){
+            var ptr=sqlite3_column_text(stmt,index);
+            if(ptr==IntPtr.Zero)return null;
+            int length=sqlite3_column_bytes(stmt,index);
+            if(length>250000)throw new IOException("Database field exceeds its limit.");
+            var bytes=new byte[length];Marshal.Copy(ptr,bytes,0,length);
+            return new UTF8Encoding(false,true).GetString(bytes);
+        }
         static byte[] Utf(string s){return Encoding.UTF8.GetBytes(s+"\0");}
         static void Check(int result){if(result!=0)throw new IOException("Local database error "+result+". Close other instances or check free space.");}
         internal Sql(string path){
@@ -43,7 +58,7 @@ namespace Alfred {
                 int code;
                 while((code=sqlite3_step(stmt))==100){
                     var row=new string[sqlite3_column_count(stmt)];
-                    for(int col=0;col<row.Length;col++)row[col]=Marshal.PtrToStringAnsi(sqlite3_column_text(stmt,col));
+                    for(int col=0;col<row.Length;col++)row[col]=Text(stmt,col);
                     results.Add(row);
                 }
                 if(code!=101)Check(code);
@@ -75,7 +90,7 @@ namespace Alfred {
             using(var db=new Sql(file)){
                 db.Transaction(delegate{
                     int v=Int32.Parse(db.Rows("PRAGMA user_version")[0][0]);
-                    if(v<0||v>2)throw new IOException("Unsupported database version. Update Alfred first.");
+                    if(v<0||v>3)throw new IOException("Unsupported database version. Update Alfred first.");
                     if(v<1){
                         db.Rows("CREATE TABLE chats(id TEXT PRIMARY KEY NOT NULL, scope TEXT NOT NULL, created TEXT NOT NULL, title TEXT NOT NULL)");
                         db.Rows("CREATE INDEX by_project ON chats(scope,created DESC)");
@@ -86,9 +101,25 @@ namespace Alfred {
                         db.Rows("CREATE TABLE events(id INTEGER PRIMARY KEY, stamp TEXT NOT NULL, kind TEXT NOT NULL CHECK(length(kind) BETWEEN 1 AND 35))");
                         db.Rows("PRAGMA user_version=2");
                     }
+                    if(v<3){
+                        db.Rows("CREATE INDEX IF NOT EXISTS by_project_recent ON chats(scope,created DESC,id DESC)");
+                        db.Rows("PRAGMA user_version=3");
+                    }
+                    ValidateShape(db,"chats","id,scope,created,title");
+                    ValidateShape(db,"messages","chat,seq,value");
+                    ValidateShape(db,"events","id,stamp,kind");
+                    if(db.Rows("SELECT name FROM sqlite_master WHERE type IN ('trigger','view') LIMIT 1").Count!=0)
+                        throw new IOException("Unexpected journal objects.");
                     if(db.Rows("PRAGMA quick_check")[0][0]!="ok"||db.Rows("PRAGMA foreign_key_check").Count!=0)throw new IOException("Database needs recovery.");
                 });
+                if(Sql.SupportsWal&&db.Rows("PRAGMA journal_mode=WAL")[0][0]!="wal")
+                    throw new IOException("Cannot enable the local journal. Use a writable local folder.");
             }
+        }
+        static void ValidateShape(Sql db,string table,string expected){
+            if(String.Join(",",db.Rows("PRAGMA table_info("+table+")").Select(r=>r[1]))!=expected||
+               db.Rows("SELECT name FROM sqlite_master WHERE type='table' AND name=?",table).Count!=1)
+                throw new IOException("Unexpected journal schema. Preserve the original and verify the backup.");
         }
         public void Audit(string code){
             if(!Regex.IsMatch(code,@"\A[a-z.-]{1,35}\z"))throw new ArgumentException("Invalid event code.");
@@ -114,15 +145,25 @@ namespace Alfred {
             return id;
         }
         public List<Record> Find(string project,string query,int offset){
+            return Find(project,query,offset,CancellationToken.None);
+        }
+        public List<Record> Find(string project,string query,int offset,CancellationToken cancel){
+            cancel.ThrowIfCancellationRequested();
+            if(offset<0)throw new ArgumentOutOfRangeException("offset");
+            var page=new List<Record>();
             using(var db=new Sql(file)){
-                var titles=db.Rows("SELECT id,created,title FROM chats WHERE scope=? ORDER BY created DESC LIMIT 80 OFFSET ?",Scope(project),offset.ToString());
-                return titles.Select(row=>new Record{Id=row[0],Created=row[1],Title=Read(row[2])}).Where(x=>x.Title.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0).ToList();
+                var titles=db.Rows("SELECT id,created,title FROM chats WHERE scope=? ORDER BY created DESC,id DESC LIMIT 80 OFFSET ?",Scope(project),offset.ToString());
+                foreach(var row in titles){
+                    cancel.ThrowIfCancellationRequested();
+                    page.Add(new Record{Id=row[0],Created=row[1],Title=Read(row[2])});
+                }
             }
+            return String.IsNullOrWhiteSpace(query)?page:TitleSearch.Match(page,query,cancel);
         }
         public Turn[] Open(string project,string id){
             using(var db=new Sql(file)){
-                var items=db.Rows("SELECT value FROM messages JOIN chats ON chats.id=messages.chat WHERE chats.scope=? AND chats.id=? ORDER BY seq",Scope(project),id);
-                if(items.Count==0||items.Count%2!=0)throw new IOException("Conversation unavailable.");
+                var items=db.Rows("SELECT value,seq FROM messages JOIN chats ON chats.id=messages.chat WHERE chats.scope=? AND chats.id=? ORDER BY seq",Scope(project),id);
+                if(items.Count==0||items.Count>16||items.Count%2!=0||items.Where((x,i)=>x[1]!=i.ToString()).Any())throw new IOException("Conversation unavailable.");
                 return items.Select((x,i)=>new Turn(i%2==0?"user":"assistant",Read(x[0]))).ToArray();
             }
         }

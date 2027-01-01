@@ -42,7 +42,7 @@ namespace Alfred {
             }
             j.Forget(project,id);
             using(var db=new Sql(path)){
-                Expect(db.Rows("SELECT * FROM messages").Count==0,"cascade");
+                Expect(db.Rows("SELECT seq FROM messages").Count==0,"cascade");
                 db.Rows("PRAGMA user_version=999");
             }
             Reject(delegate{new Journal(dir);});
