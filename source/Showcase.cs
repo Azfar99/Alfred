@@ -37,6 +37,7 @@ namespace Alfred {
                 field.AppendText(c.ToString());Snap(mark);await Task.Delay(45);
             }
         }
+        internal void HomeForTest(){ResetConversation();View(0);}
         internal async Task ShowPad(){
             ResetConversation();View(8);padLanguage.SelectedIndex=1;
             Snap("pad");await Task.Delay(120);

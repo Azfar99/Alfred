@@ -51,12 +51,12 @@ namespace Alfred {
                 var sw=Stopwatch.StartNew();
                 using(var canvas=new Bitmap(144,144))using(var graphics=Graphics.FromImage(canvas)){
                     graphics.ScaleTransform(4.5f,4.5f);
-                    foreach(string phase in new[]{"idle","listening","recording","thinking","permission","tool","speaking","background","paused","error"}){
+                    foreach(string phase in new[]{"idle","listening","recording","processing","thinking","permission","tool","speaking","background","paused","error","offline"}){
                         for(int i=0;i<10;i++)orbVisual.Draw(graphics,i/30.0,phase,0,phase=="paused",false);
                         canvas.Save(Path.Combine(Program.Data,phase+".png"),System.Drawing.Imaging.ImageFormat.Png);
                     }
                 }
-                test("100_frames_with_png_ms="+sw.ElapsedMilliseconds);
+                test("120_frames_with_png_ms="+sw.ElapsedMilliseconds);
                 if(Assets.ModelReady){
                     textBox.Text="?Return exactly the result of 20 + 22 as digits.";
                     ((Button)quick.AcceptButton).PerformClick();
@@ -83,7 +83,7 @@ namespace Alfred {
                 quick.Close();ShowPanel();
                 if(!panel.Visible)throw new Exception("Expand");
                 if(File.Exists(Path.Combine(Program.Root,"build","input-2.wav"))&&File.Exists(Path.Combine(Program.Root,"models","ggml-bengali-q5_1.bin"))){
-                    panel.Snap("home");await panel.ShowPad();test("PASS real ASR fixture, reversible vocabulary and review without auto-send");
+                    panel.HomeForTest();panel.Snap("home");if(panel.Film){panel.Theme(true);panel.Snap("day");panel.Theme(false);panel.Snap("dark");}await panel.ShowPad();test("PASS real ASR fixture, reversible vocabulary and review without auto-send");
                     if(panel.Film){await panel.DemoChat();test("PASS recorded local Bengali answer, save and lookup");}
                 }
                 test("PASS desktop flow");
