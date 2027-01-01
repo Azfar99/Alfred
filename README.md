@@ -1,51 +1,30 @@
-# Alfred
+# Alfred 3.0 for Windows
 
-Alfred is a lightweight Windows voice assistant. The application is a native WinForms/.NET Framework program; wake detection uses sherpa-onnx Zipformer int8 and Silero VAD. Multilingual transcription runs on demand through CUDA whisper.cpp with a verified large-v3-turbo Q5 model; a CPU fallback is retained. Windows System.Speech provides the installed TTS voice.
+A desktop companion for Bangla and English. Use the floating orb for a short question or open the workspace to talk, run commands, review a task, or resume a saved conversation. The microphone starts off. Core commands require no account or cloud API.
 
-## Repository contents
+**Candidate build · Windows x64 · unsigned.** Hardware, security, accessibility and licensing review are ongoing. Read [verification and release gates](docs/TESTING_REPORT.md) before distribution.
 
-- `Alfred.exe` — current application build.
-- `Start-Alfred.vbs` — launcher.
-- `build.ps1` and `source/` — build script and C# source.
-- `engine/Release/` — native `whisper.cpp` runtime binaries used by Alfred.
-- `models/` — the four local quantized Whisper models. Git LFS stores these binary files.
-- `COMMANDS-BN.txt` — Bengali command guide.
-- `PROGRESS.md` — project notes, validation history, and publishing preference.
+[বাংলা নির্দেশিকা](docs/USER_GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Development](docs/DEVELOPMENT.md) · [Security](docs/SECURITY_REVIEW.md)
 
-## Requirements
+## Install
 
-- Windows x64.
-- .NET Framework 4.x with the C# compiler and `System.Speech` assemblies used by `build.ps1`.
-- Git LFS to clone or pull the model files.
+1. Download [Windows portable setup](https://media.githubusercontent.com/media/Azfar99/Alfred/main/releases/Alfred-3.0.0-Windows-x64-Portable-Setup.exe) and compare its [SHA-256](releases/Alfred-3.0.0-Windows-x64-Portable-Setup.exe.sha256) using PowerShell Get-FileHash. A tiny text file is a Git LFS pointer. Use the download link or Git LFS to get the installer.
+2. On Windows 11 x64 with .NET Framework 4.8 and the Microsoft Visual C++ x64 runtime, open the setup and choose a **new** writable folder on a local drive. Keep your earlier installation and personal data until you have tested the new one. On the development workstation use the F drive. Do not override an organizational security block.
+3. Open Alfred.exe. Click Talk for one utterance or type a command. Try “What time is it?” and “এখন কয়টা বাজে”. Use the tray to reopen or exit.
+4. For general answers open **Models → Local chat**. It fetches about 2.8 GB of pinned Qwen3.5-4B and llama.cpp assets. Allow room for the download and model memory. Vulkan acceleration is recommended. No hosted key is needed. For Bengali output, install বাংলা voice. For explicit Bengali recognition, review the optional বাংলা ASR model terms and select বাংলা in Voice. Downloads require network access.
 
-Install Git LFS before cloning, then fetch LFS objects if needed:
+**Storage** — optional chat snapshots and local settings stay in data under the installation. Closing the window hides it to the tray unless changed in Desktop. The setup does not register an OS service, shortcut or automatic startup. To uninstall, exit from the tray, preserve your records and remove the portable folder. Backups are separate. See [data and recovery](docs/DATABASE_ARCHITECTURE.md).
 
-```powershell
-git lfs install
-git lfs pull
-```
+## Build from source
 
-## Build
-
-From this folder in PowerShell:
+Install Git LFS, then use PowerShell on Windows. Building does not download local chat weights or launch the assistant automatically.
 
 ```powershell
+git clone https://github.com/Azfar99/Alfred.git
+Set-Location Alfred
+git lfs pull --include="models/**"
 .\build.ps1
+.\Alfred.exe
 ```
 
-The script compiles `source/*.cs`, runs the app's built-in command checks, then replaces `Alfred.exe` and starts it. The script writes generated output under `build/` and temporary files under `temp/`.
-
-## Local data and ignored files
-
-`data/` stores local settings, notes, and other user state. `temp/` contains transient audio/transcription files. `build/` contains generated builds and test/evaluation artifacts, including large CUDA scratch downloads. These directories are intentionally ignored so personal recordings/notes and generated scratch are not uploaded.
-
-## Model and dependency licensing
-
-The model binaries and `engine/Release/` contain third-party artifacts. The local project folder did not include provenance/license records for every binary, especially the Bengali-tuned model. Check the upstream model card and notices before redistributing those artifacts. The Alfred source has no project-level `LICENSE` file, so repository visibility alone does not grant reuse rights.
-## Windows installer
-
-A standard offline setup is built with installer/package.ps1 and saved under releases/. It supports Windows10 1809+/11 x64 with .NET4.7.2+. The setup includes the CPU speech model and voice runtime, plus the Microsoft-signed VC++ prerequisite. NVIDIA/Python/API keys are not required. This CPU edition has different speed/accuracy from the CUDA Turbo development build.
-
-Download the *-Setup.exe from GitHub Releases after publication; the GitHub source ZIP is for development. Choose a writable install folder. Start Menu shortcut, optional desktop shortcut and uninstall are included. Notes/settings stay in the chosen folder and survive updates/uninstall. No boot autostart.
-
-See installer/README.md for repeatable packaging. Generated binaries/checksums should be GitHub Release assets and are ignored by Git. This build is unsigned; clean-PC QA remains outstanding.
+The repository retains historical material for earlier versions. The 2.0 installer, PROGRESS.md, archived validations, CUDA instructions and COMMANDS-BN.txt reflect previous builds. Use the current guides under docs for this version. Do not commit data, audio captures or credentials.

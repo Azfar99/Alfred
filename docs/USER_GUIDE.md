@@ -1,0 +1,32 @@
+# Alfred ব্যবহার নির্দেশিকা
+
+## শুরু
+
+Windows 11 x64-এ নতুন ফোল্ডারে পোর্টেবল সেটআপ চালান। Alfred.exe খুললে প্রথমেই গাইড দেখাবে। পরে Desktop পেজে Guide দিয়ে আবার দেখা যায়। Desktop থেকে বাংলা বেছে Apply চাপলে মূল নেভিগেশন ও গুরুত্বপূর্ণ বোতাম বাংলায় আসে। কিছু নির্দেশনা ও টেকনিক্যাল বার্তা ইংরেজিতে আছে।
+
+- **Talk** একবার কথা রেকর্ড করে। **Ctrl+Alt+A** দিয়েও শুরু করা যায়। কথা বলার পর একটু থামুন। মাইক না থাকলে কিবোর্ড ব্যবহার করুন।
+- **Enable wake** চালু করলে লোকাল মাইক সক্রিয় থাকে। “Hey Alfred”, “Hello Alfred” বা “Okay Alfred” বলে ডাকুন। **Ctrl+Alt+M** দিয়ে জাগানো বন্ধ বা চালু করুন। Voice থেকে দুটি ইংরেজি শব্দের নিজস্ব ডাক ও সংবেদনশীলতা বেছে নেওয়া যায়। অস্পষ্ট উচ্চারণে কাজ নাও করতে পারে।
+- **Stop** বা **Esc** দিয়ে উত্তর থামান। শুনতে শুনতে নতুন প্রশ্ন শুরু করতে Ctrl+Alt+A চাপুন। ওয়েক মোডে চাইলে স্বয়ংক্রিয়ভাবে পরের দুটি প্রশ্ন শোনার সুবিধা চালু করুন। স্পিকারের শব্দ মাইকে গেলে হেডফোন ব্যবহার করুন।
+- অরব টানলে সরবে। ক্লিক করলে ছোট উইন্ডো, ডান ক্লিকে মেনু। ছোট উইন্ডোতে Esc চাপলে সেটি বন্ধ হয়। Desktop থেকে অরবের আকার, স্বচ্ছতা, পিন, গতি ও লুকিয়ে রাখা বদলানো যায়। ট্রে আইকন থেকে আবার খোলা যায়।
+- **Ctrl+1 থেকে Ctrl+8** পেজ বদলায়। **Ctrl+F** দিয়ে চলতি আলাপে খুঁজুন। Edit last দিয়ে আগের প্রশ্ন বদলে আবার পাঠান। Copy reply দিলে সম্পূর্ণ শেষ উত্তর ক্লিপবোর্ডে যায়।
+
+## উত্তর এবং কাজ
+
+সময়, ক্যালকুলেটর, টাইমার ও নোটের মতো কাজ সরাসরি চলে। প্রশ্নটি কমান্ড হিসেবে ধরে নিলে শুরুতে ? লিখুন। ওয়েব, স্ক্রিনশট, টাইপ করা, খসড়া পাঠানো ও অন্যান্য পরিবর্তনের আগে অনুরোধ যাচাই করুন। অনুমতি না দিলে কাজ বাতিল হবে। ভুল ব্যক্তিকে বার্তা যাওয়া ঠেকাতে সক্রিয় উইন্ডো ও প্রাপকের নাম নিজে যাচাই করুন।
+
+Models থেকে লোকাল মডেল প্রথমবার ডাউনলোড করুন। লোডের সময় অপেক্ষা করুন। বাংলা ইনপুটে Voice → বাংলা বেছে Save voice চাপুন। বাংলা ও ইংরেজি আলাদা করে বললে মিশ্র কথার চেয়ে ভালো ফল পেতে পারেন। ভুল নাম ও সংখ্যা মিলিয়ে নিন। মডেল ভুল উত্তর দিতে পারে।
+
+**Attach text** শুধু নিজস্ব Local মডেলে TXT, MD বা CSV পাঠায়। ২ MB পর্যন্ত ফাইলের প্রথম ৫,০০০ লাইনের মধ্যে শব্দ মেলানো অংশ থেকে সর্বোচ্চ ১,৯০০ অক্ষর যায়। একটি ফাইল পুরোটা পড়েছে ধরে নেবেন না। সংযুক্তি সরাতে একই বোতাম আবার চাপুন।
+
+## মনে রাখা ও মুছে ফেলা
+
+Memory পেজে প্রোজেক্ট বেছে তথ্য সংরক্ষণ করুন। নির্বাচিত প্রোজেক্টের প্রাসঙ্গিক তথ্য লোকাল মডেলে যেতে পারে। চাইলে তা বন্ধ করুন। পাসওয়ার্ড রাখবেন না। Export all ফাইলটি এনক্রিপ্ট করা থাকে না।
+
+Saved chats → Save chat দিয়ে শেষ আটটি সম্পূর্ণ প্রশ্নোত্তর আলাদাভাবে রাখা যায়। Continue দিয়ে সেগুলো ফিরিয়ে আনুন। একই পাতায় শিরোনাম খোঁজা যায়। Delete করলে ব্যাকআপ বা অন্য কপি মুছবে না। ব্যাকআপে সেটিংস, মেমরি ও চাবি নেই। বিস্তারিত DATABASE_ARCHITECTURE.md-এ।
+
+## Models and troubleshooting
+
+- Local runs Qwen through a temporary loopback service. Allow 5 minutes of inactivity for unloading. A slow cold start is normal. If startup fails, check free memory, the Vulkan driver and disk space. Partial downloads in temp may be resumed. Existing files of unexpected hash are never silently overwritten.
+- Ollama uses the local compatibility endpoint on port 11434. Install and run Ollama separately with a local model tag. Check its privacy settings. OpenAI uses the fixed HTTPS chat completions endpoint with your key and chosen compatible model. Both request consent per message and receive no stored history. OpenAI usage can incur charges. Verify provider availability and current prices before use. Remove key deletes the profile entry.
+- Speech commands use included Whisper small on CPU by default. Optional CUDA assets are separate. English output uses installed Windows voices. Optional Piper uses a Bengali neural voice. The Bengali recognition model from the older repo has uncertain redistribution terms. Review these before use. The standard installer excludes both optional Bengali packages.
+- If the microphone fails, check Windows privacy settings, choose the intended default device and retry. The app cannot bypass system permissions. A disabled integration must be enabled in Skills. If data cannot be opened, preserve the original folder, check your Windows account and restore a verified backup in a separate installation.
