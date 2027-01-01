@@ -51,7 +51,7 @@ namespace Alfred {
         }
         public static string Run(){
             string dir=Directory.CreateDirectory(Path.Combine(Program.Temp,Guid.NewGuid().ToString("N"))).FullName;
-            var p=new Profile(dir);
+            Vocabulary.Verify();var p=new Profile(dir);
             try{
                 p.Remember("tea with mint");p.Remember("tea with mint");
                 Expect(p.P.Facts.Count==1,"duplicates");p=new Profile(dir);

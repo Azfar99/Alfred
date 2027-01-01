@@ -19,6 +19,7 @@ namespace Alfred {
         public bool HideOrb=false,Pin=false,ReduceMotion=false,Snap=true,ExitOnClose=false,Bengali=false,FirstRun=true;
         public bool Speak=true, UseMemory=true, Wake=false, Follow=false, Mcp=false;
         public string Project="Personal", Style="Concise", Model="Local", Voice="", WakePhrase="";
+        public string Vocabulary="";
         public string CloudKey="", CloudModel="gpt-4.1-mini", OllamaModel="qwen3:4b";
         public List<Fact> Facts=new List<Fact>();
         public List<Recipe> Skills=new List<Recipe>();
@@ -41,7 +42,7 @@ namespace Alfred {
                 if(v==null||v.Version!=1||v.Facts==null||v.Skills==null||v.Project==null||v.Facts.Any(f=>f==null||f.Text==null||f.Project==null)) throw new InvalidDataException();
                 foreach(var recipe in v.Skills)recipe.Check();
                 if(v.OrbSize<72||v.OrbSize>180||v.Opacity<40||v.Opacity>100||v.Zoom<10||v.Zoom>16||Math.Abs(v.Rate)>5||v.Sensitivity<0||v.Sensitivity>2) throw new InvalidDataException();
-                P=v;
+                Vocabulary.Apply("",v.Vocabulary);P=v;
             }catch{Locked=true;}
         }
         public void Save(){

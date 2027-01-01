@@ -23,6 +23,7 @@ namespace Alfred {
             if(panel==null||panel.IsDisposed){
                 panel=new Studio(profile);if(Program.Diagnostic)Offscreen(panel);
                 panel.Submit=delegate(string text){Accept(text,false);};
+                panel.CaptureNote=CaptureNote;
                 panel.Listen=ManualListen;
                 panel.Stop=StopAll;
                 panel.Toggle=delegate{if(paused)Resume();else Pause();};
@@ -62,7 +63,7 @@ namespace Alfred {
             else if(!busy&&!inputBusy&&!paused&&!closing)StartWake();
         }
         void ManualListen(){
-            if(closing||approval)return;
+            if(closing||approval||capturingNote)return;
             if(active!=null){listenOnReady=true;active.Cancel();return;}
             if(dictating){StopDictation(true);return;}
             if(busy){if(job!=null)job.Cancel();retryCommand=false;return;}

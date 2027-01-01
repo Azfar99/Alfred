@@ -38,9 +38,9 @@ namespace Alfred {
         readonly SignalBar meter=new SignalBar();
         readonly RichTextBox transcript=new RichTextBox(),log=new RichTextBox();
         readonly TextBox input=new TextBox();
-        readonly Button[] nav=new Button[8];
-        readonly Panel[] pages=new Panel[8];
-        readonly string[] titles={"Conversation","Memory","Skills","Models","Voice","Activity","Saved chats","Desktop"};
+        readonly Button[] nav=new Button[9];
+        readonly Panel[] pages=new Panel[9];
+        readonly string[] titles={"Conversation","Memory","Skills","Models","Voice","Activity","Saved chats","Desktop","Dictation"};
         Button send,interrupt,talk,wake;
         TextBox projectName,phrase,cloudKey,cloudName,ollamaName,query;
         ListBox facts,skills;
@@ -108,7 +108,7 @@ namespace Alfred {
             TextAt(rail,"PERSONAL   /   03",26,63,165,23,9,Fog);
             for(int i=0;i<titles.Length;i++){
                 int index=i;
-                nav[i]=ButtonAt(rail,"   "+titles[i],13,96+i*42,181,delegate{View(index);});
+                nav[i]=ButtonAt(rail,"   "+titles[i],13,89+i*39,181,delegate{View(index);});
                 nav[i].TextAlign=ContentAlignment.MiddleLeft;
             }
             wake=ButtonAt(rail,"Enable wake",16,588,175,delegate{Toggle();});wake.Anchor=AnchorStyles.Bottom|AnchorStyles.Left;
@@ -123,7 +123,7 @@ namespace Alfred {
             project.Font=FontAt(18,true);Place(workspace,project,7,0,510,46);project.AutoEllipsis=true;
             Place(workspace,meter,workspace.Width-193,14,170,32);meter.Anchor=AnchorStyles.Right|AnchorStyles.Top;
             status.ForeColor=Mint;status.AutoEllipsis=true;Place(workspace,status,9,54,workspace.Width-22,32);Stretch(status);
-            Conversation();Memory();Skills();Models();Voice();Activity();Library();DesktopOptions();
+            Conversation();Memory();Skills();Models();Voice();Activity();Library();DesktopOptions();PadPage();
             Reload();View(0);Working(false);Localize(this);
             if(profile.Locked)Entry("Profile protected","Could not open the existing profile. Saving is disabled.");
             UpdateWelcome();
@@ -167,7 +167,8 @@ namespace Alfred {
                     Entry("Document",f.Name+" · relevant lines will accompany your next local question. Click Attach again to remove.");
                 }
             });
-            talk.Anchor=interrupt.Anchor=doc.Anchor=AnchorStyles.Bottom|AnchorStyles.Left;
+            var dictate=ButtonAt(p,"Dictation",451,p.Height-53,122,delegate{View(8);});
+            dictate.Anchor=talk.Anchor=interrupt.Anchor=doc.Anchor=AnchorStyles.Bottom|AnchorStyles.Left;
         }
         void Send(){
             string text=input.Text.Trim();if(working||text.Length==0)return;
@@ -343,7 +344,7 @@ namespace Alfred {
         public void Working(bool value){
             if(journal!=null)pages[6].Enabled=!value&&!storing;
             pages[7].Enabled=!value;
-            welcome.Enabled=!value;working=value;send.Enabled=input.Enabled=!working;interrupt.Enabled=working;
+            NoteWorking(value);welcome.Enabled=!value;working=value;send.Enabled=input.Enabled=!working;interrupt.Enabled=working;
             for(int i=1;i<=4;i++)pages[i].Enabled=!working;
             wake.Enabled=!working||!muted;
             if(!working&&page==0&&Visible)input.Focus();
@@ -367,9 +368,10 @@ namespace Alfred {
             transcript.AppendText(text);transcript.ScrollToCaret();
         }
         protected override bool ProcessCmdKey(ref Message msg,Keys key){
+            if(key==(Keys.Control|Keys.Shift|Keys.D)){View(8);return true;}
             if(key==(Keys.Control|Keys.F)){View(0);Guard(Search);return true;}
             if(key==Keys.Escape){if(Stop!=null)Stop();return true;}
-            if((int)key>=(int)(Keys.Control|Keys.D1)&&(int)key<=(int)(Keys.Control|Keys.D8)){View((int)key-(int)(Keys.Control|Keys.D1));return true;}
+            if((int)key>=(int)(Keys.Control|Keys.D1)&&(int)key<=(int)(Keys.Control|Keys.D9)){View((int)key-(int)(Keys.Control|Keys.D1));return true;}
             return base.ProcessCmdKey(ref msg,key);
         }
         public static void Test(){

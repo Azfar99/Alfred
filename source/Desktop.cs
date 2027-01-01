@@ -13,6 +13,9 @@ namespace Alfred {
             {"No saved chats yet. Save a completed reply to return to it here.","কোনো আলাপ রাখা হয়নি। উত্তর পাওয়ার পর আলাপ রাখুন।"},
             {"Search titles on this page","এই পাতার শিরোনাম খুঁজুন"},{"Page","পাতা"},{"Last page","শেষ পাতা"},
             {"No matches on this page","এই পাতায় মিল পাওয়া যায়নি"},{"Search unavailable","এখন খোঁজা যাচ্ছে না"},{"Searching…","খুঁজছি…"},
+            {"Dictation","ডিক্টেশন"},{"Record","রেকর্ড"},{"Clear","মুছুন"},{"Use as question","প্রশ্নে নিন"},{"Copy text","লেখা কপি"},{"Restore words","আগের লেখা"},
+            {"Ready to dictate","কথা বলার জন্য প্রস্তুত"},{"Edited draft","সম্পাদিত খসড়া"},{"Review before using","ব্যবহারের আগে দেখে নিন"},
+            {"Save vocabulary","শব্দতালিকা রাখুন"},{"Heard","যা শুনেছি"},{"Review before sending","পাঠানোর আগে দেখে নিন"},
             {"Ask Alfred","লিখুন"},{"Conversation","আলাপ"},{"Memory","স্মৃতি"},{"Skills","দক্ষতা"},{"Voice","কণ্ঠ"},{"Activity","কার্যকলাপ"},
             {"Models","মডেল"},{"Saved chats","সংরক্ষিত আলাপ"},{"Desktop","ডেস্কটপ"},{"Send","পাঠান"},{"New chat","নতুন আলাপ"},
             {"Exit Alfred","বন্ধ করুন"},{"Pause mic","মাইক বন্ধ"},{"Enable wake","ডাকলে শুনুন"},{"Local time","সময়"},
@@ -59,7 +62,7 @@ namespace Alfred {
             var reduce=Check(p,"Reduced motion",156);reduce.Checked=pref.ReduceMotion;
             var snap=Check(p,"Snap near edges",192);snap.Checked=pref.Snap;
             var exit=Check(p,"Close window to exit Alfred",228);exit.Checked=pref.ExitOnClose;
-            TextAt(p,"Click the orb for quick input. Right-click for settings. You can always get back from the tray. Startup is manual. Ctrl+1–8 switches pages. Ctrl+F searches this chat.",8,271,564,87,10,Fog);
+            TextAt(p,"Click the orb for quick input. Right-click for settings. You can always get back from the tray. Startup is manual. Ctrl+1–9 switches pages. Ctrl+F searches this chat.",8,271,564,87,10,Fog);
             ButtonAt(p,"Apply",8,385,130,delegate{
                 profile.Change(v=>{v.OrbSize=(int)size.Value;v.Opacity=(int)opacity.Value;v.Pin=top.Checked;v.HideOrb=hide.Checked;
                     v.ReduceMotion=reduce.Checked;v.Snap=snap.Checked;v.ExitOnClose=exit.Checked;v.Bengali=ui.SelectedIndex==1;});

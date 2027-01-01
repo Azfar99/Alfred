@@ -72,7 +72,7 @@ namespace Alfred {
             }catch(Exception e){if(!IsDisposed)storeState.Text=e.Message;}
         }
         void ResetConversation(){
-            Clear();input.Clear();transcript.Clear();UpdateWelcome();
+            Clear();input.Clear();transcript.Clear();ClearNote();UpdateWelcome();
             attachment=recentPrompt=lastReply="";
         }
         public void MarkQuestion(string prompt){recentPrompt="?"+prompt;}

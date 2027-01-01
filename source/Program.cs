@@ -133,8 +133,8 @@ namespace Alfred {
         void SetState(string state,string text) {
             phase=state;message=text;if(quickState!=null&&!quickState.IsDisposed)quickState.Text=text;phaseStart=DateTime.UtcNow;timer.Interval=(state=="activating"||state=="recording"||state=="processing")?40:66;
             tip.SetToolTip(this,"Alfred · "+text+"\nবাম ক্লিক: অপশন · টেনে সরাও · Ctrl+Alt+A: কথা বলো");
-            if(panel!=null&&!panel.IsDisposed)panel.Status(phase,message,paused,audioLevel,speechLanguage);
-            tray.Text=paused?"Alfred — মাইক বন্ধ (ক্লিক করে চালু করো)":state=="recording"?"Alfred — বাংলা / English শুনছি":"Alfred — Hello / Hey / Okay Alfred";
+            if(panel!=null&&!panel.IsDisposed)panel.Status(phase,message,paused&&noteDevice==null,audioLevel,speechLanguage);
+            tray.Text=noteDevice!=null?"Alfred · Recording dictation":paused?"Alfred — মাইক বন্ধ (ক্লিক করে চালু করো)":state=="recording"?"Alfred — বাংলা / English শুনছি":"Alfred — Hello / Hey / Okay Alfred";
             RefreshOverlay(true);WriteStatus();Render();
         }
         public static bool WakePhraseStartsAtUtterance(int offsetMs){return offsetMs!=-1&&offsetMs>=-300&&offsetMs<=1200;}
@@ -183,7 +183,7 @@ namespace Alfred {
             if(Program.PreviewEvent.WaitOne(0)){previewUntil=DateTime.UtcNow.AddSeconds(8);RefreshOverlay(true);Render();}
             bool timerDone=false;for(int n=timers.Count-1;n>=0;n--)if(DateTime.UtcNow>=timers[n]){timers.RemoveAt(n);timerDone=true;}
             if(timerDone){SaveTimers();Helpers.Notice("টাইমার শেষ হয়েছে।");WriteStatus();}
-            audioLevel=speechInput!=null?speechInput.Level:0;
+            var device=noteDevice;audioLevel=device!=null?device.Level:speechInput!=null?speechInput.Level:0;
             if(panel!=null&&!panel.IsDisposed)panel.Level(VoiceOutput.OutputLevel>0?VoiceOutput.OutputLevel:audioLevel);
             if(DateTime.UtcNow>=nextMetricsWrite){
                 nextMetricsWrite=DateTime.UtcNow.AddSeconds(4);
@@ -304,7 +304,7 @@ namespace Alfred {
                     if(paused||closing)throw new OperationCanceledException();
                     switch(i.Kind){
                         case "dictation-start":draft.BeginDictation(FocusedTextTarget.Capture(target,delegate{return paused||closing;}));break;
-                        case "draft-dictate":draft.Dictate(i.Value);break;
+                        case "draft-dictate":draft.Dictate(Vocabulary.Apply(i.Value,profile.P.Vocabulary));break;
                         case "draft-remove":draft.RemoveWords(i.Value);break;
                         case "draft-new-line":draft.NewLine();break;
                         case "draft-undo":draft.Undo();break;
@@ -486,8 +486,8 @@ namespace Alfred {
             if(!IsHandleCreated||closing||overlayHidden)return;
             float target=phase=="speaking"?VoiceOutput.OutputLevel/100f:(phase=="recording"||dictating)?Math.Min(1,audioLevel/22f):0;
             visualLevel+=(target>visualLevel?0.50f:0.16f)*(target-visualLevel);
-            string visual=approval?"permission":inputBusy||screenshotBusy?"tool":active!=null&&!replyActive&&speechBusy==0?"background":phase=="processing"&&message.StartsWith("Thinking")?"thinking":phase=="idle"&&!paused?"listening":phase;
-            orbVisual.Draw(surfaceGraphics,profile.P.ReduceMotion?0:visualClock.Elapsed.TotalSeconds,visual,profile.P.ReduceMotion?0:visualLevel,paused,hover||menuOpen);
+            string visual=capturingNote?phase:approval?"permission":inputBusy||screenshotBusy?"tool":active!=null&&!replyActive&&speechBusy==0?"background":phase=="processing"&&message.StartsWith("Thinking")?"thinking":phase=="idle"&&!paused?"listening":phase;
+            orbVisual.Draw(surfaceGraphics,profile.P.ReduceMotion?0:visualClock.Elapsed.TotalSeconds,visual,profile.P.ReduceMotion?0:visualLevel,paused&&!capturingNote,hover||menuOpen);
             Native.UpdateBitmap(Handle,surface,Left,Top,(byte)(profile.P.Opacity*255/100));
         }
         void OnClosing(object sender,FormClosingEventArgs e){
