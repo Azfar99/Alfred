@@ -1,0 +1,152 @@
+﻿using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Alfred {
+    // Windows system SQLite. Only constant statements cross the native boundary.
+    // Parameter buffers are copied immediately. Results contain integers or ASCII.
+    sealed class Sql : IDisposable {
+        const string Lib="winsqlite3.dll";
+        IntPtr db;
+        [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)]static extern int sqlite3_open_v2(byte[] path,out IntPtr db,int flags,IntPtr vfs);
+        [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)]static extern int sqlite3_close(IntPtr db);
+        [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)]static extern int sqlite3_prepare_v2(IntPtr db,byte[] sql,int size,out IntPtr stmt,IntPtr tail);
+        [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)]static extern int sqlite3_bind_text(IntPtr stmt,int index,byte[] data,int bytes,IntPtr destructor);
+        [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)]static extern int sqlite3_column_count(IntPtr stmt);
+        [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)]static extern IntPtr sqlite3_column_text(IntPtr stmt,int col);
+        [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)]static extern int sqlite3_step(IntPtr stmt);
+        [DllImport(Lib,CallingConvention=CallingConvention.Cdecl)]static extern int sqlite3_finalize(IntPtr stmt);
+        static byte[] Utf(string s){return Encoding.UTF8.GetBytes(s+"\0");}
+        static void Check(int result){if(result!=0)throw new IOException("Local database error "+result+". Close other instances or check free space.");}
+        internal Sql(string path){
+            try{
+                Check(sqlite3_open_v2(Utf(path),out db,6,IntPtr.Zero));
+                Rows("PRAGMA busy_timeout=850");Rows("PRAGMA foreign_keys=ON");Rows("PRAGMA trusted_schema=OFF");
+                Rows("PRAGMA secure_delete=ON");Rows("PRAGMA temp_store=MEMORY");
+                if(Rows("PRAGMA foreign_keys")[0][0]!="1")throw new IOException("SQLite foreign keys unavailable.");
+            }catch{Dispose();throw;}
+        }
+        internal List<string[]> Rows(string command,params string[] args){
+            IntPtr stmt;
+            Check(sqlite3_prepare_v2(db,Utf(command),-1,out stmt,IntPtr.Zero));
+            try{
+                for(int i=0;i<args.Length;i++){
+                    byte[] data=Utf(args[i]);
+                    Check(sqlite3_bind_text(stmt,i+1,data,data.Length-1,new IntPtr(-1)));
+                }
+                var results=new List<string[]>();
+                int code;
+                while((code=sqlite3_step(stmt))==100){
+                    var row=new string[sqlite3_column_count(stmt)];
+                    for(int col=0;col<row.Length;col++)row[col]=Marshal.PtrToStringAnsi(sqlite3_column_text(stmt,col));
+                    results.Add(row);
+                }
+                if(code!=101)Check(code);
+                return results;
+            }finally{sqlite3_finalize(stmt);}
+        }
+        internal void Transaction(Action work){
+            Rows("BEGIN IMMEDIATE");
+            try{work();Rows("COMMIT");}catch{Rows("ROLLBACK");throw;}
+        }
+        public void Dispose(){if(db!=IntPtr.Zero){sqlite3_close(db);db=IntPtr.Zero;}}
+    }
+
+    sealed class Record {
+        public string Id,Title,Created;
+        public override string ToString(){return Created.Substring(0,16).Replace('T',' ')+"  UTC    "+Title;}
+    }
+
+    sealed class Journal {
+        readonly string file;
+        internal static readonly string Backups=@"F:\AI-Workspace\Backups\Alfred";
+        const string Stamp="alfred-journal-1";
+        static readonly byte[] Entropy=Encoding.UTF8.GetBytes(Stamp);
+        static string Seal(string text){return Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(text),Entropy,DataProtectionScope.CurrentUser));}
+        static string Read(string text){return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(text),Entropy,DataProtectionScope.CurrentUser));}
+        static string Scope(string project){using(var sha=SHA256.Create())return Convert.ToBase64String(sha.ComputeHash(Encoding.UTF8.GetBytes(project)));}
+        internal Journal(string dir){
+            file=Path.Combine(dir,"journal.db");
+            using(var db=new Sql(file)){
+                db.Transaction(delegate{
+                    int v=Int32.Parse(db.Rows("PRAGMA user_version")[0][0]);
+                    if(v<0||v>2)throw new IOException("Unsupported database version. Update Alfred first.");
+                    if(v<1){
+                        db.Rows("CREATE TABLE chats(id TEXT PRIMARY KEY NOT NULL, scope TEXT NOT NULL, created TEXT NOT NULL, title TEXT NOT NULL)");
+                        db.Rows("CREATE INDEX by_project ON chats(scope,created DESC)");
+                        db.Rows("CREATE TABLE messages(chat TEXT NOT NULL REFERENCES chats(id) ON DELETE CASCADE, seq INTEGER NOT NULL CHECK(seq BETWEEN 0 AND 15), value TEXT NOT NULL, PRIMARY KEY(chat,seq)) WITHOUT ROWID");
+                        db.Rows("PRAGMA user_version=1");
+                    }
+                    if(v<2){
+                        db.Rows("CREATE TABLE events(id INTEGER PRIMARY KEY, stamp TEXT NOT NULL, kind TEXT NOT NULL CHECK(length(kind) BETWEEN 1 AND 35))");
+                        db.Rows("PRAGMA user_version=2");
+                    }
+                    if(db.Rows("PRAGMA quick_check")[0][0]!="ok"||db.Rows("PRAGMA foreign_key_check").Count!=0)throw new IOException("Database needs recovery.");
+                });
+            }
+        }
+        public void Audit(string code){
+            if(!Regex.IsMatch(code,@"\A[a-z.-]{1,35}\z"))throw new ArgumentException("Invalid event code.");
+            using(var db=new Sql(file))db.Transaction(delegate{
+                db.Rows("INSERT INTO events(stamp,kind) VALUES(?,?)",DateTime.UtcNow.ToString("s"),code);
+                db.Rows("DELETE FROM events WHERE id <= (SELECT max(id)-250 FROM events)");
+            });
+        }
+        public string Activity(){
+            using(var db=new Sql(file))return String.Join("\r\n",db.Rows("SELECT stamp,kind FROM events ORDER BY id DESC LIMIT 60").Select(x=>x[0].Replace('T',' ')+" UTC    "+x[1]));
+        }
+        public string Save(string project,Turn[] turns){
+            if(turns.Length<2||turns.Length>16||turns.Length%2!=0)throw new InvalidOperationException("Complete at least one model conversation before saving.");
+            string id=Guid.NewGuid().ToString("N");
+            string title=turns[0].content.Split('\n')[0];
+            using(var db=new Sql(file))db.Transaction(delegate{
+                db.Rows("INSERT INTO chats VALUES(?,?,?,?)",id,Scope(project),DateTime.UtcNow.ToString("o"),Seal(title.Substring(0,Math.Min(title.Length,68))));
+                for(int i=0;i<turns.Length;i++){
+                    if(turns[i].role!=(i%2==0?"user":"assistant")||turns[i].content.Length>16000)throw new InvalidDataException("Invalid turn.");
+                    db.Rows("INSERT INTO messages VALUES(?,?,?)",id,i.ToString(),Seal(turns[i].content));
+                }
+            });
+            return id;
+        }
+        public List<Record> Find(string project,string query,int offset){
+            using(var db=new Sql(file)){
+                var titles=db.Rows("SELECT id,created,title FROM chats WHERE scope=? ORDER BY created DESC LIMIT 80 OFFSET ?",Scope(project),offset.ToString());
+                return titles.Select(row=>new Record{Id=row[0],Created=row[1],Title=Read(row[2])}).Where(x=>x.Title.IndexOf(query,StringComparison.OrdinalIgnoreCase)>=0).ToList();
+            }
+        }
+        public Turn[] Open(string project,string id){
+            using(var db=new Sql(file)){
+                var items=db.Rows("SELECT value FROM messages JOIN chats ON chats.id=messages.chat WHERE chats.scope=? AND chats.id=? ORDER BY seq",Scope(project),id);
+                if(items.Count==0||items.Count%2!=0)throw new IOException("Conversation unavailable.");
+                return items.Select((x,i)=>new Turn(i%2==0?"user":"assistant",Read(x[0]))).ToArray();
+            }
+        }
+        public void Forget(string project,string id){
+            using(var db=new Sql(file))db.Rows("DELETE FROM chats WHERE id=? AND scope=?",id,Scope(project));
+        }
+        public string Snapshot(){
+            Directory.CreateDirectory(Backups);
+            for(var d=new DirectoryInfo(Backups);d!=null;d=d.Parent)
+                if((d.Attributes&FileAttributes.ReparsePoint)!=0)throw new IOException("Choose a physical backup directory.");
+            string dst=Path.Combine(Backups,"Alfred-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmss")+"-"+Guid.NewGuid().ToString("N")+".db");
+            using(var db=new Sql(file))db.Rows("VACUUM INTO ?",dst);
+            using(var check=new Sql(dst)){
+                if(check.Rows("PRAGMA integrity_check")[0][0]!="ok"||check.Rows("PRAGMA foreign_key_check").Count!=0)throw new IOException("Backup failed verification.");
+            }
+            return dst;
+        }
+        // Open only an app-created local archive. Validate a copy without replacing the active database.
+        public static Journal Recovery(string path,string newFolder){
+            var f=new FileInfo(path);
+            if(!String.Equals(f.DirectoryName,Backups,StringComparison.OrdinalIgnoreCase)||!Regex.IsMatch(f.Name,@"^Alfred-\d{8}-\d{6}-[0-9a-f]{32}\.db$")||
+               !f.Exists||(f.Attributes&FileAttributes.ReparsePoint)!=0||Directory.Exists(newFolder))throw new IOException("Select an Alfred backup from the configured folder.");
+            Directory.CreateDirectory(newFolder);File.Copy(path,Path.Combine(newFolder,"journal.db"));
+            return new Journal(newFolder);
+        }
+    }
+}
