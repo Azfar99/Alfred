@@ -21,7 +21,7 @@ namespace Alfred {
         string customWake="";
         void ShowPanel(){
             if(panel==null||panel.IsDisposed){
-                panel=new Studio(profile);
+                panel=new Studio(profile);if(Program.Diagnostic)Offscreen(panel);
                 panel.Submit=delegate(string text){Accept(text,false);};
                 panel.Listen=ManualListen;
                 panel.Stop=StopAll;
@@ -44,7 +44,7 @@ namespace Alfred {
                 };
             }
             panel.Show();if(panel.WindowState==FormWindowState.Minimized)panel.WindowState=FormWindowState.Normal;
-            panel.Activate();
+            if(!Program.Diagnostic)panel.Activate();
         }
         void Feed(string name,string value){
             if(panel!=null&&!panel.IsDisposed)panel.Entry(name,value);

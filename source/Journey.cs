@@ -1,0 +1,77 @@
+﻿using System;
+using System.Diagnostics;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace Alfred {
+    sealed partial class Studio {
+        internal void ValidateLabels(){
+            profile.P.Bengali=true;Localize(this);
+            if(!nav[0].Text.Contains("আলাপ"))throw new Exception("Localization not applied");
+            profile.P.Bengali=false;Localize(this);
+            if(!nav[0].Text.Contains("Conversation"))throw new Exception("Language not restored");
+        }
+        internal bool ContainsReply(string text){return transcript.Text.Contains(text);}
+    }
+    sealed partial class Orb {
+        async void VerifyJourney(){
+            string report=Path.Combine(Program.Data,"journey.txt");
+            Action<string> test=delegate(string text){File.AppendAllText(report,text+Environment.NewLine);};
+            try{
+                var watch=Stopwatch.StartNew();
+                profile.P.Speak=false;profile.P.HideOrb=true;paused=true;
+                ApplyDesktop();ShowPanel();panel.ValidateLabels();
+                if(speechInput!=null||!paused)throw new Exception("Unexpected mic startup");
+                var skill=Recipe.Import(File.ReadAllText(Path.Combine(Program.Root,"skills","briefing.json")));
+                skill.Enabled=true;profile.P.Skills.Add(skill);
+                panel.Hide();ShowQuick();
+                test("shell_ms="+watch.ElapsedMilliseconds+" app_mb="+(Process.GetCurrentProcess().WorkingSet64>>20));
+                var textBox=quick.Controls.OfType<TextBox>().Single();textBox.Text="/brief";
+                ((Button)quick.AcceptButton).PerformClick();
+                if(!quickReply.Text.Contains("storage")||panel.Visible)throw new Exception("Quick tool flow");
+                test("PASS overlay skill result, mic off and UI language switch");
+                var sw=Stopwatch.StartNew();
+                using(var canvas=new Bitmap(144,144))using(var graphics=Graphics.FromImage(canvas)){
+                    graphics.ScaleTransform(4.5f,4.5f);
+                    foreach(string phase in new[]{"idle","listening","recording","thinking","permission","tool","speaking","background","paused","error"}){
+                        for(int i=0;i<10;i++)orbVisual.Draw(graphics,i/30.0,phase,0,phase=="paused",false);
+                        canvas.Save(Path.Combine(Program.Data,phase+".png"),System.Drawing.Imaging.ImageFormat.Png);
+                    }
+                }
+                test("100_frames_with_png_ms="+sw.ElapsedMilliseconds);
+                if(Assets.ModelReady){
+                    textBox.Text="?Return exactly the result of 20 + 22 as digits.";
+                    ((Button)quick.AcceptButton).PerformClick();
+                    await WaitForReply();
+                    if(!quickReply.Text.Contains("42")||!panel.ContainsReply("42")||turns.Count!=2)throw new Exception("Stream did not reach both views. "+quickReply.Text);
+                    test("PASS model to compact and main views. first_ms="+brain.FirstMs+" total_ms="+brain.TotalMs);
+                    string id=new Journal(Program.Data).Save(profile.P.Project,turns.ToArray());
+                    turns.Clear();
+                    panel.Restore(new Journal(Program.Data).Open(profile.P.Project,id));
+                    if(turns.Count!=2)throw new Exception("History");
+                    textBox.Text="?List the first 200 numbers in order, one per line.";((Button)quick.AcceptButton).PerformClick();
+                    await Task.Delay(160);
+                    sw.Restart();StopAll();await WaitForReply();
+                    if(turns.Count!=2)throw new Exception("Cancelled request saved");
+                    test("PASS recovery and cancellation. cancel_ms="+sw.ElapsedMilliseconds);
+                }
+                quick.Close();ShowPanel();
+                if(!panel.Visible)throw new Exception("Expand");
+                test("PASS desktop flow");
+            }catch(Exception ex){Environment.ExitCode=1;test(ex.ToString());}
+            finally{Close();}
+        }
+        async Task WaitForReply(){
+            var sw=Stopwatch.StartNew();
+            while(active!=null){if(sw.Elapsed.TotalSeconds>135)throw new TimeoutException();await Task.Delay(20);}
+        }
+        static void Offscreen(Form target){
+            target.ShowInTaskbar=false;target.StartPosition=FormStartPosition.Manual;
+            target.Location=new Point(SystemInformation.VirtualScreen.Left-3000,SystemInformation.VirtualScreen.Top-2000);
+        }
+    }
+}

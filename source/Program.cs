@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -16,10 +17,11 @@ using System.Windows.Forms;
 namespace Alfred {
     static class Program {
         public static readonly string Root=AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
-        public static readonly string Data=Path.Combine(Root,"data"), Temp=Path.Combine(Root,"temp");
+        public static readonly bool Diagnostic=Environment.GetCommandLineArgs().Skip(1).FirstOrDefault()=="--desktop-check";
+        public static readonly string Data=Diagnostic?Path.Combine(Root,"build","journey-"+Guid.NewGuid().ToString("N")):Path.Combine(Root,"data"), Temp=Path.Combine(Root,"temp");
         public static readonly int ProcessId=Process.GetCurrentProcess().Id;
         static Mutex mutex;
-        static readonly string IpcId=MakeIpcId();
+        static readonly string IpcId=Diagnostic?Guid.NewGuid().ToString("N"):MakeIpcId();
         static string MakeIpcId(){using(var hash=System.Security.Cryptography.SHA256.Create()){byte[] bytes=hash.ComputeHash(Encoding.UTF8.GetBytes(Root.ToLowerInvariant()));return BitConverter.ToString(bytes,0,8).Replace("-","");}}
         public static EventWaitHandle PanelEvent,ListenEvent,QuitEvent,PreviewEvent;
         [STAThread] static void Main(string[] args) {
@@ -110,12 +112,13 @@ namespace Alfred {
             ReadSettings();paused=!profile.P.Wake||paused;
             using(GraphicsPath path=new GraphicsPath()){path.AddEllipse(0,0,diameter,diameter);Region=new Region(path);}
             menu.Font=new Font("Nirmala UI",10);menu.BackColor=Color.FromArgb(28,32,41);menu.ForeColor=Color.White;menu.ShowImageMargin=false;
-            tray.Icon=Native.TrayGlyph();tray.Text="Alfred — বাম ক্লিকে মাইক ও অপশন";tray.Visible=true;tray.MouseClick+=delegate{TrayOptions();};
+            tray.Icon=Native.TrayGlyph();tray.Text="Alfred — বাম ক্লিকে মাইক ও অপশন";tray.Visible=!Program.Diagnostic;tray.MouseClick+=delegate{TrayOptions();};
             menu.Closed+=delegate{menuOpen=false;hover=ClientRectangle.Contains(PointToClient(Cursor.Position));Render();};
             MouseEnter+=delegate{hover=true;Render();};MouseLeave+=delegate{if(!down){hover=false;Render();}};
             MouseDown+=OnDown;MouseMove+=OnMove;MouseUp+=OnUp;
             timer.Interval=66;timer.Tick+=OnTick;
-            Shown+=delegate {Render();timer.Start();Native.RegisterHotKey(Handle,1,0x0001|0x0002|0x4000,(uint)Keys.A);Native.RegisterHotKey(Handle,2,0x0001|0x0002|0x4000,(uint)Keys.M);if(paused)SetState("paused","Microphone off · Ctrl+Alt+A to talk");else StartWake();ApplyDesktop();ShowPanel();if(profile.P.FirstRun&&!profile.Locked)BeginInvoke(new Action(delegate{panel.Guide();try{profile.Change(v=>v.FirstRun=false);}catch(Exception ex){Feed("Status",ex.Message);}}));};
+            if(Program.Diagnostic)Offscreen(this);
+            Shown+=delegate {if(Program.Diagnostic){VerifyJourney();return;}Render();timer.Start();Native.RegisterHotKey(Handle,1,0x0001|0x0002|0x4000,(uint)Keys.A);Native.RegisterHotKey(Handle,2,0x0001|0x0002|0x4000,(uint)Keys.M);if(paused)SetState("paused","Microphone off · Ctrl+Alt+A to talk");else StartWake();ApplyDesktop();ShowPanel();if(profile.P.FirstRun&&!profile.Locked)BeginInvoke(new Action(delegate{panel.Guide();try{profile.Change(v=>v.FirstRun=false);}catch(Exception ex){Feed("Status",ex.Message);}}));};
             FormClosing+=OnClosing;
         }
         protected override bool ShowWithoutActivation {get{return true;}}

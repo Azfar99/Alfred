@@ -122,7 +122,7 @@ namespace Alfred {
                 if(i==3)quick.AcceptButton=button;
             }
             quick.KeyDown+=delegate(object sender,KeyEventArgs e){if(e.KeyCode==Keys.Escape)quick.Close();};
-            quick.Show();box.Focus();
+            if(Program.Diagnostic)Offscreen(quick);quick.Show();box.Focus();
         }
         void SnapOrb(){
             Rectangle area=Screen.FromPoint(Location).WorkingArea;
