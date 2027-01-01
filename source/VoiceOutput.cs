@@ -42,6 +42,7 @@ namespace Alfred {
     }
 
     sealed class VoiceOutput {
+        public static volatile int OutputLevel;
         readonly BlockingCollection<string> phrases=new BlockingCollection<string>(16);
         readonly StringBuilder buffer=new StringBuilder();
         readonly Task player;
@@ -68,7 +69,21 @@ namespace Alfred {
                             sound.Load();
                             using(token.Register(delegate{sound.Stop();})){
                                 token.ThrowIfCancellationRequested();state("Speaking · Esc to stop");
-                                sound.PlaySync();
+                                int start=0;
+                                for(int i=12;i<pcm.Length-8;i+=8+BitConverter.ToInt32(pcm,i+4)){
+                                    if(Encoding.ASCII.GetString(pcm,i,4)=="data"){start=i+8;break;}
+                                    if(BitConverter.ToInt32(pcm,i+4)<=0)break;
+                                }
+                                var clock=System.Diagnostics.Stopwatch.StartNew();
+                                int bytesPerSecond=BitConverter.ToInt32(pcm,28);
+                                using(var meter=new Timer(delegate{
+                                    int pos=start+((int)(clock.Elapsed.TotalSeconds*bytesPerSecond)&~1);
+                                    int peak=0;
+                                    for(int i=pos;i+1<pcm.Length&&i<pos+1000;i+=2)peak=Math.Max(peak,Math.Abs((int)BitConverter.ToInt16(pcm,i)));
+                                    OutputLevel=Math.Min(100,peak/180);
+                                },null,0,30)){
+                                    try{sound.PlaySync();}finally{meter.Change(Timeout.Infinite,Timeout.Infinite);OutputLevel=0;}
+                                }
                             }
                         }
                     }

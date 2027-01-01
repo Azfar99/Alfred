@@ -29,14 +29,14 @@ namespace Alfred {
         }
         public void Draw(Graphics g,double seconds,string phase,float voice,bool paused,bool highlighted){
             g.Clear(Color.Transparent);g.FillEllipse(hit,0,0,32,32);
-            bool active=phase=="recording"||phase=="processing"||phase=="activating"||phase=="speaking";
+            bool active=phase=="thinking"||phase=="listening"||phase=="tool"||phase=="background"||phase=="recording"||phase=="processing"||phase=="activating"||phase=="speaking";
             double t=seconds*(active?2.0:1.55);voice=active?Math.Max(0,Math.Min(1,voice)):0;
             // Small broken orbital highlights give the moving ribbons a clear direction.
             float spin=(float)(t*28%360);
             g.DrawArc(orbit,1.8f,1.8f,28.4f,28.4f,spin+25,56);
             g.DrawArc(orbit,1.8f,1.8f,28.4f,28.4f,spin+205,30);
             if(!paused)g.DrawArc(accent,1.8f,1.8f,28.4f,28.4f,spin+25,active?15:8);
-            Pen[] pens=paused?dim:active||highlighted?live:idle;
+            Pen[] pens=active||highlighted?live:paused?dim:idle;
             for(int n=0;n<Strands;n++){
                 double layer=n*0.23;
                 for(int j=0;j<points.Length;j++){
@@ -57,7 +57,17 @@ namespace Alfred {
                 float core=0.72f+voice*0.32f;g.FillEllipse(cyan,16-core,16-core,core*2,core*2);
                 float point=0.37f+voice*0.13f;g.FillEllipse(white,16-point,16-point,point*2,point*2);
             }else g.FillEllipse(quietCore,15.6f,15.6f,0.8f,0.8f);
-            if(phase=="error")g.DrawArc(warning,1,1,30,30,225,90);
+            Color signal=phase=="error"?Color.Salmon:phase=="permission"?Color.Gold:
+                phase=="thinking"?Color.Plum:phase=="recording"?Color.Aquamarine:phase=="speaking"?Color.DeepSkyBlue:
+                phase=="tool"?Color.Orange:phase=="background"?Color.CornflowerBlue:
+                phase=="processing"?Color.MediumPurple:phase=="listening"?Color.Turquoise:phase=="offline"?Color.Silver:Color.LightSteelBlue;
+            using(var marker=new Pen(signal,0.48f)){
+                marker.StartCap=marker.EndCap=LineCap.Round;
+                if(phase=="permission"||phase=="error"){g.DrawLine(marker,16,12,16,16);g.DrawLine(marker,16,18,16,18.5f);}
+                else if(phase=="paused"){g.DrawLine(marker,14.6f,13.6f,14.6f,18.4f);g.DrawLine(marker,17.4f,13.6f,17.4f,18.4f);}
+                else{g.DrawLine(marker,12,19,16,11.7f);g.DrawLine(marker,16,11.7f,20,19);}
+                if(active||phase=="permission"||phase=="error")g.DrawArc(marker,1.6f,1.6f,28.8f,28.8f,spin,60+voice*110);
+            }
         }
         public void Dispose(){foreach(Pen p in idle)p.Dispose();foreach(Pen p in live)p.Dispose();foreach(Pen p in dim)p.Dispose();foreach(SolidBrush b in halo)b.Dispose();haze.Dispose();orbit.Dispose();accent.Dispose();hit.Dispose();quietCore.Dispose();white.Dispose();cyan.Dispose();warning.Dispose();}
     }
