@@ -39,11 +39,17 @@ namespace Alfred {
                 if(saved.Items.Count>0)saved.SelectedIndex=0;
             }catch(Exception e){storeState.Text=e.Message;}
         }
+        void ResetConversation(){
+            Clear();input.Clear();transcript.Clear();
+            attachment=recentPrompt=lastReply="";
+        }
+        public void MarkQuestion(string prompt){recentPrompt="?"+prompt;}
         void ShowTurns(Turn[] turns){
-            Restore(turns);transcript.Clear();attachment="";recentPrompt="";lastReply="";
+            ResetConversation();Restore(turns);
             foreach(var t in turns){
                 Entry(t.role=="user"?"You":"Alfred",t.content);
                 if(t.role=="assistant")lastReply=t.content;
+                if(t.role=="user")MarkQuestion(t.content);
             }
             if(Changed!=null)Changed(lastReply);View(0);
         }

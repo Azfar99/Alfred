@@ -26,7 +26,10 @@ namespace Alfred {
                 panel.Listen=ManualListen;
                 panel.Stop=StopAll;
                 panel.Toggle=delegate{if(paused)Resume();else Pause();};
-                panel.Clear=delegate{StopAll();turns.Clear();UpdateQuick("");};
+                panel.Clear=delegate{
+                    StopAll();turns.Clear();UpdateQuick("");
+                    if(quick!=null&&!quick.IsDisposed)foreach(var field in quick.Controls.OfType<TextBox>())field.Clear();
+                };
                 panel.ExitApp=Close;
                 panel.Snapshot=delegate{return turns.ToArray();};
                 panel.Restore=delegate(Turn[] items){turns.Clear();turns.AddRange(items);};
@@ -126,7 +129,7 @@ namespace Alfred {
                 }
             }
             if(String.IsNullOrWhiteSpace(raw))return;
-            if(quick==null||!quick.Visible)ShowPanel();Feed("You",raw);
+            if(quick==null||!quick.Visible)ShowPanel();Feed("You",raw);panel.MarkQuestion(raw);
             if(profile.P.Model=="Ollama"&&!Consent("Share this message with your configured Ollama service on this PC? Check that it uses local models only. No memory or prior turns are included.")){Feed("Status","Request cancelled.");return;}
             if(profile.P.Model=="OpenAI"&&!Consent("Send only this message to OpenAI? Your API account may be charged.\n\n"+raw)){Feed("Status","Cloud request cancelled.");return;}
             if(profile.P.Model=="Local"&&!Assets.ModelReady){

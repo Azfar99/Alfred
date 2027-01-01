@@ -59,6 +59,9 @@ namespace Alfred {
                     if(turns.Count!=2)throw new Exception("Cancelled request saved");
                     test("PASS recovery and cancellation. cancel_ms="+sw.ElapsedMilliseconds);
                 }
+                textBox.Text="unsent draft";panel.Clear();
+                if(textBox.TextLength!=0||quickReply.Text.Length!=0||turns.Count!=0)throw new Exception("Overlay context survived reset");
+                test("PASS overlay and conversation reset");
                 quick.Close();ShowPanel();
                 if(!panel.Visible)throw new Exception("Expand");
                 test("PASS desktop flow");
