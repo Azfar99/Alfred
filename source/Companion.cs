@@ -28,6 +28,11 @@ namespace Alfred {
                 panel.Toggle=delegate{if(paused)Resume();else Pause();};
                 panel.Clear=delegate{StopAll();turns.Clear();};
                 panel.ExitApp=Close;
+                panel.Snapshot=delegate{return turns.ToArray();};
+                panel.Restore=delegate(Turn[] items){turns.Clear();turns.AddRange(items);};
+                panel.UpdateOrb=ApplyDesktop;
+                panel.Changed=UpdateQuick;
+
                 panel.SaveVoice=delegate(string language){
                     SetSpeechLanguage(language);
                     if(!paused){CloseSpeechInput();StartWake();}
@@ -35,7 +40,7 @@ namespace Alfred {
                 panel.Download=Download;
                 panel.Status(phase,message,paused,audioLevel,speechLanguage);
                 panel.FormClosing+=delegate(object sender,FormClosingEventArgs e){
-                    if(!closing&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;panel.Hide();}
+                    if(!closing&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;if(profile.P.ExitOnClose)BeginInvoke(new Action(Close));else panel.Hide();}
                 };
             }
             panel.Show();if(panel.WindowState==FormWindowState.Minimized)panel.WindowState=FormWindowState.Normal;
@@ -83,12 +88,13 @@ namespace Alfred {
         }
         bool Consent(string summary){
             if(approval)return false;
-            approval=true;DisposeWake();
+            approval=true;DisposeWake();string was=phase;phase="permission";Render();
             try{
-                return MessageBox.Show(panel!=null&&panel.Visible?(IWin32Window)panel:this,
+                bool ok=MessageBox.Show(panel!=null&&panel.Visible?(IWin32Window)panel:this,
                     summary+"\n\nAllow this action once?","Alfred  ·  Review action",MessageBoxButtons.YesNo,
                     MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
-            }finally{approval=false;if(!busy&&!paused&&speechInput!=null)speechInput.Enabled=profile.P.Wake;}
+                if(panel!=null)panel.Event(ok?"permission.allow":"permission.deny");return ok;
+            }finally{phase=was;approval=false;if(!busy&&!paused&&speechInput!=null)speechInput.Enabled=profile.P.Wake;}
         }
         void Accept(string raw,bool voice){
             if(closing||approval)return;
@@ -99,7 +105,7 @@ namespace Alfred {
             bool question=Policy.Dialogue(raw)||raw.StartsWith("?",StringComparison.Ordinal);
             if(raw.StartsWith("?",StringComparison.Ordinal))raw=raw.Substring(1).Trim();
             if(!question&&raw.StartsWith("/",StringComparison.Ordinal)){
-                ShowPanel();Feed("You",raw);
+                if(quick==null||!quick.Visible)ShowPanel();Feed("You",raw);
                 int at=raw.IndexOf(' ');string name=at<0?raw.Substring(1):raw.Substring(1,at-1);
                 string input=at<0?"":raw.Substring(at+1);
                 try{
@@ -109,7 +115,7 @@ namespace Alfred {
                     }
                     var item=profile.P.Skills.FirstOrDefault(x=>x.Id==name);
                     if(item==null)throw new ArgumentException("No matching skill. Check Skills.");
-                    Feed("Plan",String.Join(" → ",item.Steps));Feed("Result",item.Run(input));
+                    panel.Event("skill.run");Feed("Plan",String.Join(" → ",item.Steps));Feed("Result",item.Run(input));
                 }catch(Exception ex){Feed("Status",ex.Message);}
                 return;
             }
@@ -120,7 +126,7 @@ namespace Alfred {
                 }
             }
             if(String.IsNullOrWhiteSpace(raw))return;
-            ShowPanel();Feed("You",raw);
+            if(quick==null||!quick.Visible)ShowPanel();Feed("You",raw);
             if(profile.P.Model=="Ollama"&&!Consent("Share this message with your configured Ollama service on this PC? Check that it uses local models only. No memory or prior turns are included.")){Feed("Status","Request cancelled.");return;}
             if(profile.P.Model=="OpenAI"&&!Consent("Send only this message to OpenAI? Your API account may be charged.\n\n"+raw)){Feed("Status","Cloud request cancelled.");return;}
             if(profile.P.Model=="Local"&&!Assets.ModelReady){
@@ -157,6 +163,7 @@ namespace Alfred {
                     if(stopped)Feed("Status","Stopped");
                     else if(problem!=null)Feed("Status",problem);
                     else{
+                        panel.RecallReply(result);
                         turns.Add(new Turn("user",prompt));turns.Add(new Turn("assistant",result));
                         if(turns.Count>16)turns.RemoveRange(0,2);
                         panel.Latency(brain.Provider,brain.FirstMs,brain.TotalMs,brain.Host.PeakMB);

@@ -69,7 +69,7 @@ namespace Alfred {
         readonly ToolTip tip=new ToolTip();
         readonly ContextMenuStrip menu=new ContextMenuStrip();
         readonly NotifyIcon tray=new NotifyIcon();
-        readonly Bitmap surface=new Bitmap(160,160,PixelFormat.Format32bppArgb);
+        Bitmap surface=new Bitmap(160,160,PixelFormat.Format32bppArgb);
         Graphics surfaceGraphics;
         readonly OrbVisual orbVisual=new OrbVisual();
         SpeechInput speechInput; SpeechSession speechSession;
@@ -110,12 +110,12 @@ namespace Alfred {
             ReadSettings();paused=!profile.P.Wake||paused;
             using(GraphicsPath path=new GraphicsPath()){path.AddEllipse(0,0,diameter,diameter);Region=new Region(path);}
             menu.Font=new Font("Nirmala UI",10);menu.BackColor=Color.FromArgb(28,32,41);menu.ForeColor=Color.White;menu.ShowImageMargin=false;
-            tray.Icon=Native.TrayGlyph();tray.Text="Alfred — বাম ক্লিকে মাইক ও অপশন";tray.Visible=true;tray.MouseClick+=delegate{ShowOptions();};
+            tray.Icon=Native.TrayGlyph();tray.Text="Alfred — বাম ক্লিকে মাইক ও অপশন";tray.Visible=true;tray.MouseClick+=delegate{TrayOptions();};
             menu.Closed+=delegate{menuOpen=false;hover=ClientRectangle.Contains(PointToClient(Cursor.Position));Render();};
             MouseEnter+=delegate{hover=true;Render();};MouseLeave+=delegate{if(!down){hover=false;Render();}};
             MouseDown+=OnDown;MouseMove+=OnMove;MouseUp+=OnUp;
             timer.Interval=66;timer.Tick+=OnTick;
-            Shown+=delegate {Render();timer.Start();Native.RegisterHotKey(Handle,1,0x0001|0x0002|0x4000,(uint)Keys.A);Native.RegisterHotKey(Handle,2,0x0001|0x0002|0x4000,(uint)Keys.M);if(paused)SetState("paused","Microphone off · Ctrl+Alt+A to talk");else StartWake();ShowPanel();};
+            Shown+=delegate {Render();timer.Start();Native.RegisterHotKey(Handle,1,0x0001|0x0002|0x4000,(uint)Keys.A);Native.RegisterHotKey(Handle,2,0x0001|0x0002|0x4000,(uint)Keys.M);if(paused)SetState("paused","Microphone off · Ctrl+Alt+A to talk");else StartWake();ApplyDesktop();ShowPanel();if(profile.P.FirstRun&&!profile.Locked)BeginInvoke(new Action(delegate{panel.Guide();try{profile.Change(v=>v.FirstRun=false);}catch(Exception ex){Feed("Status",ex.Message);}}));};
             FormClosing+=OnClosing;
         }
         protected override bool ShowWithoutActivation {get{return true;}}
@@ -123,7 +123,7 @@ namespace Alfred {
         protected override void WndProc(ref Message m){if(m.Msg==0x312){if(m.WParam.ToInt32()==1){ManualListen();return;}if(m.WParam.ToInt32()==2){if(paused)Resume();else Pause();return;}}base.WndProc(ref m);}
         void Ui(Action a){if(closing||IsDisposed)return;try{if(InvokeRequired)BeginInvoke(a);else a();}catch(InvalidOperationException){}}
         void SetState(string state,string text) {
-            phase=state;message=text;phaseStart=DateTime.UtcNow;timer.Interval=(state=="activating"||state=="recording"||state=="processing")?40:66;
+            phase=state;message=text;if(quickState!=null&&!quickState.IsDisposed)quickState.Text=text;phaseStart=DateTime.UtcNow;timer.Interval=(state=="activating"||state=="recording"||state=="processing")?40:66;
             tip.SetToolTip(this,"Alfred · "+text+"\nবাম ক্লিক: অপশন · টেনে সরাও · Ctrl+Alt+A: কথা বলো");
             if(panel!=null&&!panel.IsDisposed)panel.Status(phase,message,paused,audioLevel,speechLanguage);
             tray.Text=paused?"Alfred — মাইক বন্ধ (ক্লিক করে চালু করো)":state=="recording"?"Alfred — বাংলা / English শুনছি":"Alfred — Hello / Hey / Okay Alfred";
@@ -155,19 +155,19 @@ namespace Alfred {
             bool external=foreground!=IntPtr.Zero&&owner!=(uint)Program.ProcessId&&!Native.IsDesktop(foreground);
             if(external)lastExternalWindow=foreground;
             Native.Rect rect;bool covered=external&&Native.GetWindowRect(foreground,out rect)&&new Rectangle(rect.left,rect.top,rect.right-rect.left,rect.bottom-rect.top).IntersectsWith(Bounds);
-            bool hide=screenshotBusy||(!prominent&&covered);
+            prominent=prominent||profile.P.Pin;bool hide=screenshotBusy||profile.P.HideOrb||(!prominent&&covered);
             bool changed=hide!=overlayHidden;
             if(changed){Native.ShowWindow(Handle,hide?0:4);overlayHidden=hide;}
             if(!hide&&(force||prominent!=overlayProminent))Native.SetWindowPos(Handle,new IntPtr(prominent?-1:-2),Left,Top,Width,Height,0x10|0x40);
             if(!hide&&!prominent&&external)Native.SetWindowPos(Handle,foreground,Left,Top,Width,Height,0x10);
-            overlayProminent=prominent;timer.Interval=hide?400:active?40:66;
+            overlayProminent=prominent;timer.Interval=hide?275:profile.P.ReduceMotion?120:active?40:85;
             if(changed)WriteStatus();
         }
         Point Clamp(Point p){Rectangle a=Screen.FromPoint(p).WorkingArea;return new Point(Math.Max(a.Left,Math.Min(p.X,a.Right-diameter)),Math.Max(a.Top,Math.Min(p.Y,a.Bottom-diameter)));}
         void SavePosition(){try{File.WriteAllLines(Path.Combine(Program.Data,"position.ini"),new[]{Left.ToString(),Top.ToString()});WriteStatus();}catch{}}
         void OnDown(object sender,MouseEventArgs e){if(e.Button==MouseButtons.Left){down=true;dragged=false;Capture=true;dragOrigin=Cursor.Position;windowOrigin=Location;}}
         void OnMove(object sender,MouseEventArgs e){if(!down)return;Point p=Cursor.Position;int dx=p.X-dragOrigin.X,dy=p.Y-dragOrigin.Y;if(Math.Abs(dx)>3||Math.Abs(dy)>3)dragged=true;if(dragged){Location=Clamp(new Point(windowOrigin.X+dx,windowOrigin.Y+dy));Render();}}
-        void OnUp(object sender,MouseEventArgs e){bool click=down&&!dragged;down=false;Capture=false;if(dragged)SavePosition();if((click&&e.Button==MouseButtons.Left)||e.Button==MouseButtons.Right)ShowOptions();}
+        void OnUp(object sender,MouseEventArgs e){bool click=down&&!dragged;down=false;Capture=false;if(dragged)SnapOrb();if(click)ShowQuick();else if(e.Button==MouseButtons.Right)ShowOptions();}
         void OnTick(object sender,EventArgs e){
             if(Program.QuitEvent.WaitOne(0)){Close();return;}
             if(Program.PanelEvent.WaitOne(0))ShowPanel();
@@ -176,7 +176,7 @@ namespace Alfred {
             bool timerDone=false;for(int n=timers.Count-1;n>=0;n--)if(DateTime.UtcNow>=timers[n]){timers.RemoveAt(n);timerDone=true;}
             if(timerDone){SaveTimers();Helpers.Notice("টাইমার শেষ হয়েছে।");WriteStatus();}
             audioLevel=speechInput!=null?speechInput.Level:0;
-            if(panel!=null&&!panel.IsDisposed)panel.Level(audioLevel);
+            if(panel!=null&&!panel.IsDisposed)panel.Level(VoiceOutput.OutputLevel>0?VoiceOutput.OutputLevel:audioLevel);
             if(DateTime.UtcNow>=nextMetricsWrite){
                 nextMetricsWrite=DateTime.UtcNow.AddSeconds(4);
                 if(active==null&&lastChat!=DateTime.MinValue&&(DateTime.UtcNow-lastChat).TotalMinutes>5){
@@ -476,14 +476,15 @@ namespace Alfred {
         void AddMenu(string text,Action action,bool enabled){ToolStripMenuItem item=new ToolStripMenuItem(text);item.Enabled=enabled;item.Click+=delegate{action();};menu.Items.Add(item);}
         void Render(){
             if(!IsHandleCreated||closing||overlayHidden)return;
-            float target=(phase=="recording"||dictating)?Math.Min(1,audioLevel/22f):phase=="activating"?0.18f:0;
+            float target=phase=="speaking"?VoiceOutput.OutputLevel/100f:(phase=="recording"||dictating)?Math.Min(1,audioLevel/22f):0;
             visualLevel+=(target>visualLevel?0.50f:0.16f)*(target-visualLevel);
-            orbVisual.Draw(surfaceGraphics,visualClock.Elapsed.TotalSeconds,phase,visualLevel,paused,hover||menuOpen);
-            Native.UpdateBitmap(Handle,surface,Left,Top);
+            string visual=approval?"permission":inputBusy||screenshotBusy?"tool":active!=null&&!replyActive&&speechBusy==0?"background":phase=="processing"&&message.StartsWith("Thinking")?"thinking":phase=="idle"&&!paused?"listening":phase;
+            orbVisual.Draw(surfaceGraphics,profile.P.ReduceMotion?0:visualClock.Elapsed.TotalSeconds,visual,profile.P.ReduceMotion?0:visualLevel,paused,hover||menuOpen);
+            Native.UpdateBitmap(Handle,surface,Left,Top,(byte)(profile.P.Opacity*255/100));
         }
         void OnClosing(object sender,FormClosingEventArgs e){
             if(closing)return;SavePosition();closing=true;if(active!=null)active.Cancel();brain.Dispose();if(job!=null)job.Cancel();timer.Stop();Native.UnregisterHotKey(Handle,1);Native.UnregisterHotKey(Handle,2);CloseSpeechInput();speech.Dispose();
-            if(panel!=null&&!panel.IsDisposed)panel.Dispose();tray.Visible=false;Icon trayGlyph=tray.Icon;tray.Dispose();trayGlyph.Dispose();menu.Dispose();tip.Dispose();timer.Dispose();orbVisual.Dispose();surfaceGraphics.Dispose();surface.Dispose();Program.PanelEvent.Dispose();Program.ListenEvent.Dispose();Program.QuitEvent.Dispose();Program.PreviewEvent.Dispose();
+            if(quick!=null&&!quick.IsDisposed)quick.Dispose();if(panel!=null&&!panel.IsDisposed)panel.Dispose();tray.Visible=false;Icon trayGlyph=tray.Icon;tray.Dispose();trayGlyph.Dispose();menu.Dispose();tip.Dispose();timer.Dispose();orbVisual.Dispose();surfaceGraphics.Dispose();surface.Dispose();Program.PanelEvent.Dispose();Program.ListenEvent.Dispose();Program.QuitEvent.Dispose();Program.PreviewEvent.Dispose();
             try{File.WriteAllText(Path.Combine(Program.Data,"status.json"),"{\"state\":\"stopped\",\"microphonePaused\":true}",Encoding.UTF8);}catch{}
         }
     }
@@ -512,9 +513,9 @@ namespace Alfred {
         [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc,IntPtr obj);
         [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr obj);
         [DllImport("user32.dll",SetLastError=true)] static extern bool UpdateLayeredWindow(IntPtr h,IntPtr dst,ref P pos,ref S size,IntPtr src,ref P from,uint key,ref Blend blend,uint flags);
-        public static void UpdateBitmap(IntPtr window,Bitmap image,int x,int y){
+        public static void UpdateBitmap(IntPtr window,Bitmap image,int x,int y,byte alpha){
             IntPtr screen=GetDC(IntPtr.Zero),mem=CreateCompatibleDC(screen),bitmap=IntPtr.Zero,old=IntPtr.Zero;
-            try{bitmap=image.GetHbitmap(Color.FromArgb(0));old=SelectObject(mem,bitmap);P pos=new P(x,y),from=new P(0,0);S size=new S(image.Width,image.Height);Blend b=new Blend{op=0,flags=0,alpha=255,format=1};UpdateLayeredWindow(window,screen,ref pos,ref size,mem,ref from,0,ref b,2);}
+            try{bitmap=image.GetHbitmap(Color.FromArgb(0));old=SelectObject(mem,bitmap);P pos=new P(x,y),from=new P(0,0);S size=new S(image.Width,image.Height);Blend b=new Blend{op=0,flags=0,alpha=alpha,format=1};UpdateLayeredWindow(window,screen,ref pos,ref size,mem,ref from,0,ref b,2);}
             finally{if(old!=IntPtr.Zero)SelectObject(mem,old);if(bitmap!=IntPtr.Zero)DeleteObject(bitmap);DeleteDC(mem);ReleaseDC(IntPtr.Zero,screen);}
         }
     }

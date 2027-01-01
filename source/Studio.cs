@@ -25,7 +25,7 @@ namespace Alfred {
         }
     }
 
-    sealed class Studio:Form {
+    sealed partial class Studio:Form {
         internal static Color Mint=Color.FromArgb(116,229,194);
         static Color Night=Color.FromArgb(13,19,29),Ink=Color.FromArgb(20,28,41),Tile=Color.FromArgb(32,44,60),
             White=Color.FromArgb(239,245,251),Fog=Color.FromArgb(169,186,205),Blue=Color.FromArgb(151,193,255);
@@ -38,9 +38,9 @@ namespace Alfred {
         readonly SignalBar meter=new SignalBar();
         readonly RichTextBox transcript=new RichTextBox(),log=new RichTextBox();
         readonly TextBox input=new TextBox();
-        readonly Button[] nav=new Button[6];
-        readonly Panel[] pages=new Panel[6];
-        readonly string[] titles={"Conversation","Memory","Skills","Models","Voice","Activity"};
+        readonly Button[] nav=new Button[8];
+        readonly Panel[] pages=new Panel[8];
+        readonly string[] titles={"Conversation","Memory","Skills","Models","Voice","Activity","Saved chats","Desktop"};
         Button send,interrupt,talk,wake;
         TextBox projectName,phrase,cloudKey,cloudName,ollamaName,query;
         ListBox facts,skills;
@@ -108,13 +108,13 @@ namespace Alfred {
             TextAt(rail,"PERSONAL   /   03",26,63,165,23,9,Fog);
             for(int i=0;i<titles.Length;i++){
                 int index=i;
-                nav[i]=ButtonAt(rail,"   "+titles[i],13,115+i*50,181,delegate{View(index);});
+                nav[i]=ButtonAt(rail,"   "+titles[i],13,96+i*42,181,delegate{View(index);});
                 nav[i].TextAlign=ContentAlignment.MiddleLeft;
             }
             wake=ButtonAt(rail,"Enable wake",16,588,175,delegate{Toggle();});wake.Anchor=AnchorStyles.Bottom|AnchorStyles.Left;
             var exit=ButtonAt(rail,"Exit Alfred",16,640,175,delegate{ExitApp();});
             exit.Anchor=wake.Anchor;exit.BackColor=Night;exit.ForeColor=Fog;
-            mic.ForeColor=Mint;Place(rail,mic,22,540,176,34);mic.Anchor=wake.Anchor;
+            mic.ForeColor=Mint;Place(rail,mic,22,544,176,34);mic.Anchor=wake.Anchor;
             Place(this,workspace,232,18,778,661);Stretch(workspace,true);
             for(int i=0;i<pages.Length;i++){
                 Panel p=new Panel{BackColor=Ink,Visible=false,AutoScroll=i>0};
@@ -123,8 +123,8 @@ namespace Alfred {
             project.Font=FontAt(18,true);Place(workspace,project,7,0,510,46);project.AutoEllipsis=true;
             Place(workspace,meter,workspace.Width-193,14,170,32);meter.Anchor=AnchorStyles.Right|AnchorStyles.Top;
             status.ForeColor=Mint;status.AutoEllipsis=true;Place(workspace,status,9,54,workspace.Width-22,32);Stretch(status);
-            Conversation();Memory();Skills();Models();Voice();Activity();
-            Reload();View(0);Working(false);
+            Conversation();Memory();Skills();Models();Voice();Activity();Library();DesktopOptions();
+            Reload();View(0);Working(false);Localize(this);
             if(profile.Locked)Entry("Profile protected","Could not open the existing profile. Saving is disabled.");
             Entry("Alfred","কী নিয়ে কাজ করব?  Ask a question or try a command.");
             Entry("Try it","What time is it?      /remember I prefer short answers");
@@ -134,7 +134,7 @@ namespace Alfred {
             Panel p=pages[0];
             provider.ForeColor=Blue;Place(p,provider,10,2,400,30);provider.AutoEllipsis=true;
             var fresh=ButtonAt(p,"New chat",p.Width-127,0,110,delegate{
-                if(working)return;Clear();attachment="";transcript.Clear();Entry("Alfred","New conversation");
+                if(working)return;Clear();attachment=recentPrompt=lastReply="";transcript.Clear();Entry("Alfred","New conversation");
             });fresh.Anchor=AnchorStyles.Right|AnchorStyles.Top;
             ConsoleBox(p,transcript,55,p.Height-253,"Conversation");
             string[] hints={"What time is it?","এখন কয়টা বাজে","/remember "};
@@ -144,6 +144,9 @@ namespace Alfred {
                 var hint=ButtonAt(p,names[i],8+i*151,p.Height-179,139,delegate{if(!working){input.Text=hints[n];input.SelectionStart=input.TextLength;input.Focus();}});
                 hint.ForeColor=Blue;hint.Anchor=AnchorStyles.Bottom|AnchorStyles.Left;
             }
+            var edit=ButtonAt(p,"Edit last",461,p.Height-179,99,EditLast);
+            var copy=ButtonAt(p,"Copy reply",568,p.Height-179,111,delegate{if(lastReply.Length>0){Clipboard.SetText(lastReply);status.Text="Copied reply";}});
+            copy.Anchor=edit.Anchor=AnchorStyles.Left|AnchorStyles.Bottom;
             var compose=new Panel{BackColor=Tile};Place(p,compose,8,p.Height-124,p.Width-24,54);
             compose.Anchor=AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right;
             input.BackColor=Tile;input.ForeColor=White;input.Font=FontAt(12);input.BorderStyle=BorderStyle.None;
@@ -194,13 +197,13 @@ namespace Alfred {
             facts=new ListBox();List(p,facts,190,173,"Saved memories");
             ButtonAt(p,"Forget selected",8,377,154,delegate{
                 Fact f=facts.SelectedItem as Fact;
-                if(f!=null&&Confirm("Forget this memory?")){profile.Change(v=>v.Facts.Remove(f));RefreshFacts();Clear();transcript.Clear();}
+                if(f!=null&&Confirm("Forget this memory?")){profile.Change(v=>v.Facts.Remove(f));Event("memory.delete");RefreshFacts();Clear();transcript.Clear();}
             });
             ButtonAt(p,"Export all",175,377,124,delegate{
-                if(Confirm("Write all projects as a readable, unencrypted JSON file under data?"))MessageBox.Show(this,profile.Export(),"Export saved");
+                if(Confirm("Write all projects as a readable, unencrypted JSON file under data?")){MessageBox.Show(this,profile.Export(),"Export saved");Event("memory.export");}
             });
             ButtonAt(p,"Forget all",312,377,125,delegate{
-                if(Confirm("Permanently forget all saved memories across all projects?")){profile.Change(v=>v.Facts.Clear());Clear();transcript.Clear();RefreshFacts();}
+                if(Confirm("Permanently forget all saved memories across all projects?")){profile.Change(v=>v.Facts.Clear());Event("memory.clear");Clear();transcript.Clear();RefreshFacts();}
             });
             ButtonAt(p,"Edit selected",451,377,139,delegate{
                 var f=facts.SelectedItem as Fact;if(f==null)return;
@@ -230,24 +233,24 @@ namespace Alfred {
                     if(old!=null&&item.Version<=old.Version)throw new InvalidDataException("Install a newer version.");
                     if(profile.P.Skills.Count>=32&&old==null)throw new IOException("Skill limit reached.");
                     if(!Confirm("Install disabled?  /"+item.Id+"   v"+item.Version+"\n"+item.Author+" · "+item.License+"\n"+item.Description+"\n\nRead-only steps\n"+String.Join(" → ",item.Steps)))return;
-                    profile.Change(v=>{if(old!=null)v.Skills.Remove(old);v.Skills.Add(item);});Reload();
+                    profile.Change(v=>{if(old!=null)v.Skills.Remove(old);v.Skills.Add(item);});Event("skill.install");Reload();
                 }
             },true);
             ButtonAt(p,"Enable / disable",180,239,160,delegate{
-                var s=skills.SelectedItem as Recipe;if(s!=null&&(s.Enabled||Confirm("Allow read-only steps?\n"+String.Join(" → ",s.Steps)))){profile.Change(v=>s.Enabled=!s.Enabled);Reload();}
+                var s=skills.SelectedItem as Recipe;if(s!=null&&(s.Enabled||Confirm("Allow read-only steps?\n"+String.Join(" → ",s.Steps)))){profile.Change(v=>s.Enabled=!s.Enabled);Event("skill.toggle");Reload();}
             });
             ButtonAt(p,"Remove",352,239,102,delegate{
                 var s=skills.SelectedItem as Recipe;if(s!=null&&Confirm("Remove /"+s.Id+"?")){profile.Change(v=>v.Skills.Remove(s));Reload();}
             });
             TextAt(p,"Local integration",8,303,400,35,14,White,true);
             mcp=Check(p,"Enable the bundled desk-status MCP server for one-shot queries",347);
-            mcp.Click+=delegate{Guard(delegate{profile.Change(v=>v.Mcp=mcp.Checked);});};
+            mcp.Click+=delegate{Guard(delegate{profile.Change(v=>v.Mcp=mcp.Checked);Event("mcp.toggle");});};
             ButtonAt(p,"Check system",8,400,163,async delegate{
                 if(!profile.P.Mcp||!Confirm("Read free RAM and workspace disk capacity through the bundled server?"))return;
                 try{
                     Entry("Integration","Connecting to local desk status…");
                     string result=await Task.Run(()=>DeskMcp.Read(true));
-                    Entry("Integration",result);if(!IsDisposed)MessageBox.Show(this,result,"Desk status");
+                    Event("mcp.status");Entry("Integration",result);if(!IsDisposed)MessageBox.Show(this,result,"Desk status");
                 }catch(Exception ex){if(!IsDisposed)Entry("Integration",ex.Message);}
             });
             TextAt(p,"No third-party scripts or servers are started.",186,402,420,36,10,Fog);
@@ -319,27 +322,33 @@ namespace Alfred {
         public void Progress(string value){activity.Text=value;status.Text=value;}
         void View(int index){
             page=index;
+            if(index==6){offset=0;RefreshList();}
+            if(index==5&&journal!=null)Guard(delegate{log.Text=journal.Activity();});
             for(int i=0;i<nav.Length;i++){
                 nav[i].BackColor=i==page?Tile:Night;nav[i].ForeColor=i==page?Mint:Fog;pages[i].Visible=i==page;
             }
-            project.Text=titles[page];if(page==0)input.Focus();
+            project.Text=Tr(titles[page]);if(page==0)input.Focus();
         }
         public void Status(string state,string message,bool paused,int level,string lang){
             muted=paused;mic.Text=paused?"●   Microphone off":state=="recording"?"●   Recording":"●   Microphone on";
-            mic.ForeColor=paused?Fog:Mint;wake.Text=paused?"Enable wake":"Pause mic";
+            mic.ForeColor=paused?Fog:Mint;wake.Text=Tr(paused?"Enable wake":"Pause mic");
             status.Text=state=="paused"?"Ready   ·   Push to talk":state=="idle"?"Listening for   “"+(profile.P.WakePhrase.Length==0?"Hey Alfred":profile.P.WakePhrase)+"”":message;
             if(lang!=selectedLanguage){selectedLanguage=lang;language.SelectedIndex=lang=="bn"?1:lang=="en"?2:0;}
             Level(level);
         }
         public void Level(int level){meter.Add(muted?0:level);}
         public void Working(bool value){
+            if(journal!=null)pages[6].Enabled=!value&&!storing;
+            pages[7].Enabled=!value;
             working=value;send.Enabled=input.Enabled=!working;interrupt.Enabled=working;
             for(int i=1;i<=4;i++)pages[i].Enabled=!working;
             wake.Enabled=!working||!muted;
-            if(!working&&page==0)input.Focus();
+            if(!working&&page==0&&Visible)input.Focus();
         }
         public void Entry(string name,string value){
             if(IsDisposed)return;
+            if(name=="You")recentPrompt=value;
+            if(Changed!=null&&value.Length>0)Changed(value);
             if(transcript.TextLength>60000)transcript.Clear();
             transcript.SelectionStart=transcript.TextLength;
             transcript.SelectionColor=name=="You"?Blue:Mint;transcript.SelectionFont=userFont;
@@ -354,8 +363,9 @@ namespace Alfred {
             transcript.AppendText(text);transcript.ScrollToCaret();
         }
         protected override bool ProcessCmdKey(ref Message msg,Keys key){
-            if(key==Keys.Escape){Stop();return true;}
-            if((int)key>=(int)(Keys.Control|Keys.D1)&&(int)key<=(int)(Keys.Control|Keys.D6)){View((int)key-(int)(Keys.Control|Keys.D1));return true;}
+            if(key==(Keys.Control|Keys.F)){View(0);Guard(Search);return true;}
+            if(key==Keys.Escape){if(Stop!=null)Stop();return true;}
+            if((int)key>=(int)(Keys.Control|Keys.D1)&&(int)key<=(int)(Keys.Control|Keys.D8)){View((int)key-(int)(Keys.Control|Keys.D1));return true;}
             return base.ProcessCmdKey(ref msg,key);
         }
         public static void Test(){
