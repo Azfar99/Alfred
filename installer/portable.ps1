@@ -47,4 +47,15 @@ Copy-Item -LiteralPath "$job\$exe" -Destination "releases\$exe"
 Copy-Item -LiteralPath "$app\release-manifest.json" -Destination "releases\$exe.manifest.json"
 $sha=(Get-FileHash "releases\$exe").Hash.ToLowerInvariant()
 [IO.File]::WriteAllText("$root\releases\$exe.sha256","$sha  $exe"+[Environment]::NewLine)
+$latest=[ordered]@{
+    version=$version
+    channel='candidate'
+    setup=$exe
+    bytes=(Get-Item -LiteralPath "releases\$exe").Length
+    sha256=$sha
+    manifest="$exe.manifest.json"
+    payloadFiles=$manifest.Count
+    signed=$false
+}
+[IO.File]::WriteAllText("$root\releases\latest-build.json",($latest | ConvertTo-Json)+[Environment]::NewLine)
 Write-Output "Verified $($manifest.Count) payload files and native, UI, self-test and overwrite checks. $sha"

@@ -7,8 +7,8 @@ GigaSpeech3.3M English keyword model: Apache-2.0 per original model card; https:
 ONNX Runtime: MIT; https://github.com/microsoft/onnxruntime
 Silero VAD: MIT; https://github.com/snakers4/silero-vad
 miniaudio: dual public domain / MIT-0; https://github.com/mackron/miniaudio
-Full upstream license notices are in licenses/.
+Full upstream license notices are in third-party/licenses/.
 
-Microsoft Visual C++ Redistributable is Microsoft software, digitally signed by Microsoft Corporation and governed by its own distribution/license terms. The bundled official installer installs it only when needed. Windows/.NET/System.Speech voices belong to Microsoft and are not bundled.
+Microsoft Visual C++ Redistributable is Microsoft software, digitally signed by Microsoft Corporation and governed by its own distribution/license terms. The legacy 2.0 installer includes a prerequisite check. Portable 3.0 requires the VC++ x64 runtime separately. Windows/.NET/System.Speech voices belong to Microsoft and are not bundled.
 
 An optional CUDA package requires review/preservation of NVIDIA runtime redistribution notices before publishing; the standard installer contains no CUDA/NVIDIA libraries and no unknown-provenance Bengali fine-tuned model.
