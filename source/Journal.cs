@@ -132,17 +132,39 @@ namespace Alfred {
             using(var db=new Sql(file))return String.Join("\r\n",db.Rows("SELECT stamp,kind FROM events ORDER BY id DESC LIMIT 60").Select(x=>x[0].Replace('T',' ')+" UTC    "+x[1]));
         }
         public string Save(string project,Turn[] turns){
-            if(turns.Length<2||turns.Length>16||turns.Length%2!=0)throw new InvalidOperationException("Complete at least one model conversation before saving.");
+            string id=null;
+            using(var db=new Sql(file))db.Transaction(delegate{id=Insert(db,project,turns);});
+            return id;
+        }
+        static string Insert(Sql db,string project,Turn[] turns){
+            if(turns==null||turns.Length<2||turns.Length>16||turns.Length%2!=0)throw new InvalidOperationException("Complete at least one model conversation before saving.");
             string id=Guid.NewGuid().ToString("N");
+            if(turns.Any(t=>t==null||String.IsNullOrWhiteSpace(t.content)||t.content.Length>16000))throw new InvalidDataException("Invalid turn.");
             string title=turns[0].content.Split('\n')[0];
+            int cut=Math.Min(title.Length,68);
+            if(cut>0&&Char.IsHighSurrogate(title[cut-1]))cut--;
+            db.Rows("INSERT INTO chats VALUES(?,?,?,?)",id,Scope(project),DateTime.UtcNow.ToString("o"),Seal(title.Substring(0,cut)));
+            for(int i=0;i<turns.Length;i++){
+                if(turns[i].role!=(i%2==0?"user":"assistant"))throw new InvalidDataException("Invalid turn.");
+                db.Rows("INSERT INTO messages VALUES(?,?,?)",id,i.ToString(),Seal(turns[i].content));
+            }
+            return id;
+        }
+        public int Import(string project,Journal archive){
+            if(archive==null||String.Equals(file,archive.file,StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Choose a separate recovery copy.");
+            int count=0;
             using(var db=new Sql(file))db.Transaction(delegate{
-                db.Rows("INSERT INTO chats VALUES(?,?,?,?)",id,Scope(project),DateTime.UtcNow.ToString("o"),Seal(title.Substring(0,Math.Min(title.Length,68))));
-                for(int i=0;i<turns.Length;i++){
-                    if(turns[i].role!=(i%2==0?"user":"assistant")||turns[i].content.Length>16000)throw new InvalidDataException("Invalid turn.");
-                    db.Rows("INSERT INTO messages VALUES(?,?,?)",id,i.ToString(),Seal(turns[i].content));
+                for(int start=0;;start+=80){
+                    var rows=archive.Find(project,"",start);
+                    foreach(var record in rows){
+                        Insert(db,project,archive.Open(project,record.Id));
+                        count++;
+                    }
+                    if(rows.Count<80)break;
                 }
             });
-            return id;
+            return count;
         }
         public List<Record> Find(string project,string query,int offset){
             return Find(project,query,offset,CancellationToken.None);

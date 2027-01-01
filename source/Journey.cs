@@ -37,11 +37,13 @@ namespace Alfred {
                 profile.P.Speak=false;profile.P.HideOrb=true;paused=true;
                 ApplyDesktop();ShowPanel();panel.ValidateLabels();
                 if(speechInput!=null||!paused)throw new Exception("Unexpected mic startup");
-                await panel.VerifySearch();test("PASS saved search rapid replacement, bilingual result and view cancellation");
+                var lookup=Stopwatch.StartNew();
+                await panel.VerifySearch();test("PASS saved search rapid replacement, bilingual result and view cancellation. fixture_ms="+lookup.ElapsedMilliseconds);
+                long lookupTime=lookup.ElapsedMilliseconds;
                 var skill=Recipe.Import(File.ReadAllText(Path.Combine(Program.Root,"skills","briefing.json")));
                 skill.Enabled=true;profile.P.Skills.Add(skill);
                 panel.Hide();ShowQuick();
-                test("shell_ms="+watch.ElapsedMilliseconds+" app_mb="+(Process.GetCurrentProcess().WorkingSet64>>20));
+                test("shell_ms="+(watch.ElapsedMilliseconds-lookupTime)+" app_mb="+(Process.GetCurrentProcess().WorkingSet64>>20));
                 var textBox=quick.Controls.OfType<TextBox>().Single();textBox.Text="/brief";
                 ((Button)quick.AcceptButton).PerformClick();
                 if(!quickReply.Text.Contains("storage")||panel.Visible)throw new Exception("Quick tool flow");

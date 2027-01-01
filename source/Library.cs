@@ -55,7 +55,7 @@ namespace Alfred {
                     saved.Items.AddRange(result.ToArray());
                     if(saved.Items.Count>0)saved.SelectedIndex=0;
                 }finally{saved.EndUpdate();}
-                searchStatus.Text=result.Count==0?Tr("No matches on this page"):Tr("Page")+" "+(1+start/80)+"   ·   "+result.Count;
+                searchStatus.Text=result.Count==0?(start==0&&String.IsNullOrWhiteSpace(term)?Tr("No saved chats yet. Save a completed reply to return to it here."):Tr("No matches on this page")):Tr("Page")+" "+(1+start/80)+"   ·   "+result.Count;
             }catch(OperationCanceledException){/* Superseded by another lookup. */}
             catch(Exception e){
                 if(!IsDisposed&&searching==current){searchStatus.Text=Tr("Search unavailable");storeState.Text=e.Message;}
@@ -126,14 +126,9 @@ namespace Alfred {
                     StoreJob(delegate{
                         string destination=Path.Combine(Journal.Backups,"recovery-"+Guid.NewGuid().ToString("N"));
                         var copy=Journal.Recovery(path,destination);
-                        var ids=new List<string>();
-                        for(int start=0;;start+=80){
-                            var list=copy.Find(scope,"",start);ids.AddRange(list.Select(x=>x.Id));if(list.Count<80)break;
-                        }
-                        var rows=ids.Select(id=>copy.Open(scope,id)).ToArray();
-                        foreach(var row in rows)journal.Save(scope,row);
+                        int count=journal.Import(scope,copy);
                         journal.Audit("backup.imported");
-                        return rows.Length+" conversations restored. Originals and recovery copy retained.";
+                        return count+" conversations restored. Originals and recovery copy retained.";
                     });
                 }
             });

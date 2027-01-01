@@ -105,6 +105,15 @@ namespace Alfred {
                 using(var db=new Sql(Path.Combine(dest,"journal.db"))){
                     Check(db.Rows("PRAGMA integrity_check")[0][0]=="ok"&&db.Rows("PRAGMA foreign_key_check").Count==0,"integrity");
                 }
+                string copyDir=Directory.CreateDirectory(Path.Combine(root,"target")).FullName;
+                var target=new Journal(copyDir);
+                var sample=j.Save("sample",pair);
+                j.Save("sample",pair);
+                using(var sql=new Sql(path))sql.Rows("UPDATE messages SET seq=2 WHERE chat=? AND seq=1",sample);
+                Check(Reject(delegate{target.Import("sample",j);})&&target.Find("sample","",0).Count==0,"failed import atomic");
+                using(var sql=new Sql(path))sql.Rows("UPDATE messages SET seq=1 WHERE chat=? AND seq=2",sample);
+                Check(target.Import("sample",j)==2&&target.Find("sample","",0).Count==2&&target.Find(project,"",0).Count==0,"import scoped");
+                Check(Reject(delegate{target.Import("sample",target);}),"no self import");
             }finally{File.Delete(archive);}
         }
     }

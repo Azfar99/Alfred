@@ -10,6 +10,7 @@ namespace Alfred {
     sealed partial class Studio {
         readonly Dictionary<Control,string> originals=new Dictionary<Control,string>();
         readonly Dictionary<string,string> bengali=new Dictionary<string,string>{
+            {"No saved chats yet. Save a completed reply to return to it here.","কোনো আলাপ রাখা হয়নি। উত্তর পাওয়ার পর আলাপ রাখুন।"},
             {"Search titles on this page","এই পাতার শিরোনাম খুঁজুন"},{"Page","পাতা"},{"Last page","শেষ পাতা"},
             {"No matches on this page","এই পাতায় মিল পাওয়া যায়নি"},{"Search unavailable","এখন খোঁজা যাচ্ছে না"},{"Searching…","খুঁজছি…"},
             {"Ask Alfred","লিখুন"},{"Conversation","আলাপ"},{"Memory","স্মৃতি"},{"Skills","দক্ষতা"},{"Voice","কণ্ঠ"},{"Activity","কার্যকলাপ"},
