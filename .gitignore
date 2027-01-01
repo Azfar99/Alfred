@@ -18,3 +18,13 @@
 /backup-audit/*errors.txt
 /backup-audit/scan-*.txt
 /backup-audit/consolidated-inventory.csv
+/data/
+/engine/chat/
+/engine/speech/
+/models/*.gguf
+/.env*
+*.part
+*.tmp
+*.key
+*.pfx
+/engine/voice/
