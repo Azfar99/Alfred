@@ -1,0 +1,210 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows.Forms;
+
+namespace Alfred {
+    sealed partial class Orb {
+        readonly Profile profile=new Profile(Program.Data);
+        readonly Brain brain=new Brain();
+        readonly List<Turn> turns=new List<Turn>();
+        Studio panel;
+        CancellationTokenSource active;
+        DateTime lastChat=DateTime.MinValue;
+        bool oneShot,listenOnReady,replyActive,approval;
+        int followCount;
+        string customWake="";
+        void ShowPanel(){
+            if(panel==null||panel.IsDisposed){
+                panel=new Studio(profile);
+                panel.Submit=delegate(string text){Accept(text,false);};
+                panel.Listen=ManualListen;
+                panel.Stop=StopAll;
+                panel.Toggle=delegate{if(paused)Resume();else Pause();};
+                panel.Clear=delegate{StopAll();turns.Clear();};
+                panel.ExitApp=Close;
+                panel.SaveVoice=delegate(string language){
+                    SetSpeechLanguage(language);
+                    if(!paused){CloseSpeechInput();StartWake();}
+                };
+                panel.Download=Download;
+                panel.Status(phase,message,paused,audioLevel,speechLanguage);
+                panel.FormClosing+=delegate(object sender,FormClosingEventArgs e){
+                    if(!closing&&e.CloseReason==CloseReason.UserClosing){e.Cancel=true;panel.Hide();}
+                };
+            }
+            panel.Show();if(panel.WindowState==FormWindowState.Minimized)panel.WindowState=FormWindowState.Normal;
+            panel.Activate();
+        }
+        void Feed(string name,string value){
+            if(panel!=null&&!panel.IsDisposed)panel.Entry(name,value);
+        }
+        void StopAll(){
+            followCount=0;listenOnReady=false;
+            if(active!=null)active.Cancel();
+            if(job!=null)job.Cancel();
+            speech.Cancel();retryCommand=false;
+            if(dictating)StopDictation(false);
+            if(oneShot){oneShot=false;Pause();}
+            else if(!busy&&!inputBusy&&!paused&&!closing)StartWake();
+        }
+        void ManualListen(){
+            if(closing||approval)return;
+            if(active!=null){listenOnReady=true;active.Cancel();return;}
+            if(dictating){StopDictation(true);return;}
+            if(busy){if(job!=null)job.Cancel();retryCommand=false;return;}
+            if(paused){oneShot=true;listenOnReady=true;paused=false;StartWake();return;}
+            if(speechInput==null){listenOnReady=true;StartWake();return;}
+            BeginListen();
+        }
+        void AfterWorker(){
+            if(panel!=null&&!panel.IsDisposed)panel.Working(false);
+            if(listenOnReady){listenOnReady=false;ManualListen();return;}
+            if(!busy&&!paused&&!closing)ContinueListening();
+            else if(paused)SetState("paused","Microphone off · Ctrl+Alt+A to talk");
+        }
+        void Download(int mode){
+            if(active!=null||busy||closing)return;
+            var request=new CancellationTokenSource();active=request;panel.Working(true);
+            panel.Progress("Starting download…");
+            ThreadPool.QueueUserWorkItem(delegate{
+                string message;
+                try{
+                    Assets.Install(mode,delegate(string s){Ui(delegate{if(request==active)panel.Progress(s);});},request.Token);
+                    message=mode==2?"Bangla recognition installed. Choose বাংলা in Voice.":mode==1?"Bengali speech installed":"Local model installed";
+                }catch(Exception ex){message=request.IsCancellationRequested?"Download paused. Click Install to resume.":"Download failed · "+ex.Message;}
+                Ui(delegate{if(request==active){active=null;request.Dispose();AfterWorker();panel.Progress(message);}});
+            });
+        }
+        bool Consent(string summary){
+            if(approval)return false;
+            approval=true;DisposeWake();
+            try{
+                return MessageBox.Show(panel!=null&&panel.Visible?(IWin32Window)panel:this,
+                    summary+"\n\nAllow this action once?","Alfred  ·  Review action",MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
+            }finally{approval=false;if(!busy&&!paused&&speechInput!=null)speechInput.Enabled=profile.P.Wake;}
+        }
+        void Accept(string raw,bool voice){
+            if(closing||approval)return;
+            raw=(raw??"").Trim();
+            if(raw.Length==0)return;
+            if(active!=null||(!voice&&busy)||inputBusy||screenshotBusy){Feed("Status","Finish or stop the current request first.");return;}
+            if(raw.Length>3500){Feed("Status","Please use 3,500 characters or fewer.");return;}
+            bool question=Policy.Dialogue(raw)||raw.StartsWith("?",StringComparison.Ordinal);
+            if(raw.StartsWith("?",StringComparison.Ordinal))raw=raw.Substring(1).Trim();
+            if(!question&&raw.StartsWith("/",StringComparison.Ordinal)){
+                ShowPanel();Feed("You",raw);
+                int at=raw.IndexOf(' ');string name=at<0?raw.Substring(1):raw.Substring(1,at-1);
+                string input=at<0?"":raw.Substring(at+1);
+                try{
+                    if(name=="remember"){
+                        if(!Consent("Store a memory for "+profile.P.Project+"?\n"+input))return;
+                        profile.Remember(input);Feed("Memory","Saved to "+profile.P.Project);panel.Reload();return;
+                    }
+                    var item=profile.P.Skills.FirstOrDefault(x=>x.Id==name);
+                    if(item==null)throw new ArgumentException("No matching skill. Check Skills.");
+                    Feed("Plan",String.Join(" → ",item.Steps));Feed("Result",item.Run(input));
+                }catch(Exception ex){Feed("Status",ex.Message);}
+                return;
+            }
+            if(!question&&raw.Length<300){
+                var intent=Commands.Parse(raw);
+                if(intent!=null&&intent.Kind!="unknown"){
+                    Feed("You",raw);lastHeard=raw;HandleIntent(intent);return;
+                }
+            }
+            if(String.IsNullOrWhiteSpace(raw))return;
+            ShowPanel();Feed("You",raw);
+            if(profile.P.Model=="Ollama"&&!Consent("Share this message with your configured Ollama service on this PC? Check that it uses local models only. No memory or prior turns are included.")){Feed("Status","Request cancelled.");return;}
+            if(profile.P.Model=="OpenAI"&&!Consent("Send only this message to OpenAI? Your API account may be charged.\n\n"+raw)){Feed("Status","Cloud request cancelled.");return;}
+            if(profile.P.Model=="Local"&&!Assets.ModelReady){
+                Feed("Alfred","Local chat needs one model download. Open Models → Install chat. Voice commands still work.");return;
+            }
+            string prompt=raw,context=profile.Relevant(raw);
+            Turn[] recent=turns.ToArray();
+            var request=new CancellationTokenSource();active=request;
+            var ct=request.Token;var prefs=profile.P;
+            replyActive=true;lastChat=DateTime.UtcNow;panel.Working(true);
+            panel.Entry("Alfred · "+prefs.Model,"");
+            SetState("processing","Preparing reply…");
+            if(speechInput!=null)speechInput.Enabled=!oneShot&&prefs.Wake;
+            ThreadPool.QueueUserWorkItem(delegate{
+                string result=null,problem=null,outputWarning=null;
+                Action<string> progress=delegate(string s){
+                    if(s.StartsWith("Speech unavailable"))outputWarning=s;
+                    Ui(delegate{if(request==active&&!ct.IsCancellationRequested)SetState(s.StartsWith("Speaking")?"speaking":"processing",s);});
+                };
+                VoiceOutput output=prefs.Speak?new VoiceOutput(prefs,ct,progress):null;
+                try{
+                    result=brain.Answer(prefs,recent,context,prompt,progress,delegate(string delta){
+                        Ui(delegate{if(active==request&&!ct.IsCancellationRequested)panel.Append(delta);});
+                        if(output!=null)output.Append(delta);
+                    },ct);
+                }catch(Exception ex){problem=ex.Message;}
+                finally{
+                    if(output!=null)try{output.Finish();}catch(Exception e){outputWarning=e.Message;}
+                }
+                Ui(delegate{
+                    if(active!=request)return;
+                    bool stopped=ct.IsCancellationRequested;
+                    active=null;replyActive=false;lastChat=DateTime.UtcNow;request.Dispose();
+                    if(stopped)Feed("Status","Stopped");
+                    else if(problem!=null)Feed("Status",problem);
+                    else{
+                        turns.Add(new Turn("user",prompt));turns.Add(new Turn("assistant",result));
+                        if(turns.Count>16)turns.RemoveRange(0,2);
+                        panel.Latency(brain.Provider,brain.FirstMs,brain.TotalMs,brain.Host.PeakMB);
+                        if(outputWarning!=null)Feed("Voice",outputWarning);
+                        if(voice&&!paused&&prefs.Follow&&followCount<2){followCount++;listenOnReady=true;}else followCount=0;
+                    }
+                    AfterWorker();
+                });
+            });
+        }
+        void SpeakLine(string line){
+            if(!profile.P.Speak||active!=null||closing||String.IsNullOrEmpty(line))return;
+            var request=new CancellationTokenSource();active=request;
+            var ct=request.Token;
+            Interlocked.Exchange(ref speechBusy,1);DisposeWake();
+            SetState("speaking",line);
+            if(panel!=null)panel.Working(true);
+            ThreadPool.QueueUserWorkItem(delegate{
+                var voice=new VoiceOutput(profile.P,ct,delegate(string s){if(s.StartsWith("Speech unavailable"))Ui(delegate{Feed("Voice",s);});});
+                try{voice.Append(line);voice.Finish();}catch(Exception ex){Ui(delegate{Feed("Voice",ex.Message);});}
+                Ui(delegate{
+                    if(active==request){active=null;request.Dispose();Interlocked.Exchange(ref speechBusy,0);AfterWorker();}
+                });
+            });
+        }
+    }
+
+    static class WakeSetup {
+        public static string Create(string phrase,int sensitivity,string root){
+            string wake=Path.Combine(root,"models","wake");
+            string[] lines=File.ReadAllLines(Path.Combine(wake,"keywords.txt"));
+            if(phrase!=""){
+                if(!Regex.IsMatch(phrase,@"\A[a-z]{2,14} [a-z]{2,14}\z"))throw new ArgumentException("Use two English words for the optional wake phrase.");
+                var tokens=new HashSet<string>(File.ReadAllLines(Path.Combine(wake,"tokens.txt")).Select(x=>x.Split(' ')[0]));
+                var encoded=new List<string>();
+                foreach(string word in phrase.ToUpperInvariant().Split(' ')){
+                    string left="▁"+word;
+                    while(left.Length>0){
+                        int size=left.Length;while(size>0&&!tokens.Contains(left.Substring(0,size)))size--;
+                        if(size==0)throw new ArgumentException("These words aren't in the wake engine vocabulary.");
+                        encoded.Add(left.Substring(0,size));left=left.Substring(size);
+                    }
+                }
+                lines=new[]{String.Join(" ",encoded)+" :3.0 #0.10 @"+phrase.Replace(' ','_')};
+            }
+            string path=Path.Combine(Program.Temp,"wake-"+sensitivity+"-"+phrase.Replace(' ','_')+".txt");
+            File.WriteAllLines(path,lines.Select(x=>x.Replace("#0.10",new[]{"#0.25","#0.10","#0.05"}[sensitivity])),new UTF8Encoding(false));
+            return path;
+        }
+    }
+}
