@@ -82,6 +82,10 @@ namespace Alfred {
                 test("PASS overlay and conversation reset");
                 quick.Close();ShowPanel();
                 if(!panel.Visible)throw new Exception("Expand");
+                if(File.Exists(Path.Combine(Program.Root,"build","input-2.wav"))&&File.Exists(Path.Combine(Program.Root,"models","ggml-bengali-q5_1.bin"))){
+                    panel.Snap("home");await panel.ShowPad();test("PASS real ASR fixture, reversible vocabulary and review without auto-send");
+                    if(panel.Film){await panel.DemoChat();test("PASS recorded local Bengali answer, save and lookup");}
+                }
                 test("PASS desktop flow");
             }catch(Exception ex){Environment.ExitCode=1;test(ex.ToString());}
             finally{Close();}
