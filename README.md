@@ -6,6 +6,8 @@ A desktop companion for Bangla and English. Use the floating orb for a short que
 
 [বাংলা নির্দেশিকা](docs/USER_GUIDE.md) · [Architecture](docs/ARCHITECTURE.md) · [Development](docs/DEVELOPMENT.md) · [Security](docs/SECURITY_REVIEW.md)
 
+![Alfred on Windows with local chat installed](docs/workspace.png)
+
 ## Install
 
 1. Download [Windows portable setup](https://media.githubusercontent.com/media/Azfar99/Alfred/main/releases/Alfred-3.0.0-Windows-x64-Portable-Setup.exe) and compare its [SHA-256](releases/Alfred-3.0.0-Windows-x64-Portable-Setup.exe.sha256) using PowerShell Get-FileHash. A tiny text file is a Git LFS pointer. Use the download link or Git LFS to get the installer.
@@ -14,6 +16,8 @@ A desktop companion for Bangla and English. Use the floating orb for a short que
 4. For general answers open **Models → Local chat**. It fetches about 2.8 GB of pinned Qwen3.5-4B and llama.cpp assets. Allow room for the download and model memory. Vulkan acceleration is recommended. No hosted key is needed. For Bengali output, install বাংলা voice. For explicit Bengali recognition, review the optional বাংলা ASR model terms and select বাংলা in Voice. Downloads require network access.
 
 **Storage** — optional chat snapshots and local settings stay in data under the installation. Closing the window hides it to the tray unless changed in Desktop. The setup does not register an OS service, shortcut or automatic startup. To uninstall, exit from the tray, preserve your records and remove the portable folder. Backups are separate. See [data and recovery](docs/DATABASE_ARCHITECTURE.md).
+
+[Changes since 2.x](docs/CHANGELOG.md) · [Speech benchmarks](docs/VOICE_BENCHMARKS.md) · [Remaining release gates](docs/NEXT_STEPS.md)
 
 ## Build from source
 
