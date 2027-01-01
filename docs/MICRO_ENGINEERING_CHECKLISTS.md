@@ -193,15 +193,15 @@ Execution order is 14 → 15 → 13 → 07 → 01 → 04 → 02 → 03 → 05 �
 
 | Area | 1 | 2 | 3 | 4 | 5 | Cycle status |
 | --- | --- | --- | --- | --- | --- | --- |
-| WAL | 1. WAL active on local file | 2. Memory-only temporary storage | 3. Lock timeout bounded | 4. Foreign keys enabled | 5. Secure delete enabled | PENDING |
-| Version | 6. Create v3 schema | 7. Migrate v1 through v2 | 8. Preserve v2 conversations | 9. Reject future schema | 10. Reject missing table or column | PENDING |
-| Bindings | 11. Bind punctuation literally | 12. Round-trip Bengali UTF-8 | 13. Read empty value | 14. Reject orphan reference | 15. Keep quoted project scoped | PENDING |
-| Writes | 16. Save a pair | 17. Reject odd length | 18. Reject invalid role sequence | 19. Rollback incomplete save | 20. Reject gaps in sequence | PENDING |
-| Scope | 21. Exclude another project from list | 22. Reject wrong-project open | 23. Ignore wrong-project delete | 24. Cascade message deletion | 25. Return exact saved assistant text | PENDING |
-| Search | 26. Create memory FTS5 index | 27. Rank lexical match | 28. Retrieve English concept by Bengali query | 29. Treat operators as data | 30. Keep unsealed title out of main file | PENDING |
-| Paging | 31. Cap page at 80 | 32. Skip first 80 rows | 33. Apply stable ID tie break | 34. Return no stale results after cancellation | 35. Limit query term count | PENDING |
-| Events | 36. Log valid code | 37. Reject private event text | 38. Enforce 250-event cap | 39. Limit visible rows to 60 | 40. Confirm project plan uses index | PENDING |
-| Recovery | 41. Write verified F archive | 42. Restore in separate directory | 43. Open original after restore | 44. Reject reuse of recovery destination | 45. Verify integrity and foreign keys | PENDING |
+| WAL | 1. WAL active on local file | 2. Memory-only temporary storage | 3. Lock timeout bounded | 4. Foreign keys enabled | 5. Secure delete enabled | VERIFIED |
+| Version | 6. Create v3 schema | 7. Migrate v1 through v2 | 8. Preserve v2 conversations | 9. Reject future schema | 10. Reject missing table or column | VERIFIED |
+| Bindings | 11. Bind punctuation literally | 12. Round-trip Bengali UTF-8 | 13. Read empty value | 14. Reject orphan reference | 15. Keep quoted project scoped | VERIFIED |
+| Writes | 16. Save a pair | 17. Reject odd length | 18. Reject invalid role sequence | 19. Rollback incomplete save | 20. Reject gaps in sequence | VERIFIED |
+| Scope | 21. Exclude another project from list | 22. Reject wrong-project open | 23. Ignore wrong-project delete | 24. Cascade message deletion | 25. Return exact saved assistant text | VERIFIED |
+| Search | 26. Create memory FTS5 index | 27. Rank lexical match | 28. Retrieve English concept by Bengali query | 29. Treat operators as data | 30. Keep unsealed title out of main file | VERIFIED |
+| Paging | 31. Cap page at 80 | 32. Skip first 80 rows | 33. Apply stable ID tie break | 34. Return no stale results after cancellation | 35. Limit query term count | VERIFIED |
+| Events | 36. Log valid code | 37. Reject private event text | 38. Enforce 250-event cap | 39. Limit visible rows to 60 | 40. Confirm project plan uses index | VERIFIED |
+| Recovery | 41. Write verified F archive | 42. Restore in separate directory | 43. Open original after restore | 44. Reject reuse of recovery destination | 45. Verify integrity and foreign keys | VERIFIED |
 
 ## 15 · Trust boundaries
 

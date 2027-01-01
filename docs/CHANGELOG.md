@@ -1,5 +1,10 @@
 # Alfred changes
 
+## 3.1.0 candidate · 2027-01-02
+
+- Upgraded saved conversations to schema v3. Added guarded WAL, a stable sort index, bilingual title retrieval, debounced background lookup, transaction-wide import rollback and 48 journal checks. A 3.0 build cannot open an upgraded journal. Use separate folders and retain a pre-upgrade snapshot.
+- Added pinned development references, evidence gates, a cross-component review and the sector checkpoint register. Development skills stay out of the installer.
+
 ## 3.0.0 candidate · 2027-01-01
 
 Based on the public 2.x desktop tree at 8e846eb. Existing commands, timers, note handling, reviewed drafts, screenshot selection, offline speech and the native orb remain available. No history rewrite or silent replacement of a previous installation.
