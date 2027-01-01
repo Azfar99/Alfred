@@ -149,10 +149,11 @@ namespace Alfred {
                     if(s.StartsWith("Speech unavailable"))outputWarning=s;
                     Ui(delegate{if(request==active&&!ct.IsCancellationRequested)SetState(s.StartsWith("Speaking")?"speaking":"processing",s);});
                 };
+                var display=new AnswerQueue(Ui,delegate(string chunk){if(active==request&&!ct.IsCancellationRequested)panel.Append(chunk);});
                 VoiceOutput output=prefs.Speak?new VoiceOutput(prefs,ct,progress):null;
                 try{
                     result=brain.Answer(prefs,recent,context,prompt,progress,delegate(string delta){
-                        Ui(delegate{if(active==request&&!ct.IsCancellationRequested)panel.Append(delta);});
+                        display.Push(delta);
                         if(output!=null)output.Append(delta);
                     },ct);
                 }catch(Exception ex){problem=ex.Message;}
