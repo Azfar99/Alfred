@@ -12,7 +12,7 @@ The first integrated build already has six destinations, a native tray, a movabl
 
 ## Component contract
 
-Dark canvas #141C29, rail #0D131D, controls #202C3C, foreground #EFF5FB, subdued #A9BACD, action mint #74E5C2 and information blue #97C1FF. Warm amber is reserved for decisions and warnings. State text accompanies motion. Use Nirmala UI for Bengali and English, 10–11 pt body, 14 pt groups, 18 pt titles and 10–16 pt conversation text. Layout uses a 4 px base, 8–16 px internal gaps and roughly 24 px margins. Native controls share a focus path. Buttons are at least 36 px high. No decorative activity, fake loading bars or unimplemented tabs.
+3.1 graphite canvas #181817, rail #0E0F0F, controls #2C2C2A, foreground #F7F3EA, subdued #BFBCB3, champagne action #EDC785 and information sage #BFD3C6. Daylight replaces these with #F9F7F2, #EAE6DD, #DEDAD1, #21201D, #524F49, #7C4911 and #2F5446. Georgia is reserved for the wordmark and English greeting. Consolas distinguishes shortcut hints. Native buttons use vector symbols and a drawn focus outline. State text accompanies motion. Use Nirmala UI for Bengali and English, 10–11 pt body, 14 pt groups, 18 pt titles and 10–16 pt conversation text. Layout uses a 4 px base, 8–16 px internal gaps and roughly 24 px margins. Native controls share a focus path. Buttons are at least 36 px high. No decorative activity, fake loading bars or unimplemented tabs.
 
 Conversation is the home surface. Provide quick prompts, a live level meter, current project, local capability and microphone controls. Keep documents local. Offer settings and onboarding without requiring an account. Keep advanced permissions and credentials away from everyday input. Test keyboard, overflow, 100% and scaled displays separately.
 

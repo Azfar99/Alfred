@@ -28,3 +28,8 @@ Exit the old application and retain it until verified. Choose a separate writabl
 ## 3.1 provider reliability
 
 - Coalesce streaming UI work without delaying the first posted update. Validate role order and cap retained context. Track transient provider cooldowns independently.
+
+## 3.1 interaction and voice
+
+- Add editable local dictation with original text, spelling rules, reversible correction and manual handoff. Tune English recognition on 16-thread systems. Record mixed-language limitations.
+- Add daylight and graphite palettes, custom vector navigation, focus feedback, view search, compact rail, refreshed filament visuals and a 40-second Windows demo with optional Bengali subtitles.

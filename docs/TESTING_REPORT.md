@@ -1,4 +1,8 @@
-# Alfred 3.0.0 candidate verification
+# Alfred 3.1.0 verification
+
+Start with [current evidence and limits](FEATURE_STATUS.md), [the voice comparison](VOICE_BENCHMARKS.md) and [release gates](NEXT_STEPS.md). The following observations are retained as the previous baseline.
+
+## Alfred 3.0.0 candidate verification
 
 Test host on 2027-01-01 was Windows 11 Pro x64, Ryzen 7 5700X, 16 GB RAM and RTX 3060 12 GB. These are local observations. See [diagnostic commands](DEVELOPMENT.md), [voice results](VOICE_BENCHMARKS.md) and [limits](NEXT_STEPS.md). The original baseline was 8e846eb. The release manifest identifies the final executable by SHA-256.
 
