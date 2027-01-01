@@ -13,3 +13,7 @@
 ## Sector 15 · VERIFIED for the listed local controls
 
 Run tests/journal.ps1 -Suite Trust. 44 assertions cover protected profile reads, export content and removal, hidden key clearing, command-shaped model output, non-executable documents, provider denial and destination, import restrictions and event allowlisting. The remaining evidence overlaps the 48 journal tests for event pruning, the native MCP child test and --desktop-check for compact draft clearing. File redirect classification is tested via a simulated attribute. No real credential or network share is required. The file picker checks the final opened handle. Manual adversarial review, external service behavior and organizational policy testing remain separate release conditions.
+
+## Sector 13 · VERIFIED for local contract and lifecycle checks
+
+29 assertions with tests/journal.ps1 -Suite Backend exercise typed requests, eight-pair and character limits, hosted payload isolation, invalid streams, token cancellation, one posted callback per backlog, ordered updates, per-provider failure cooldown and clearing. The live desktop run used a loopback server with authorization, completed in 3429 ms and cancelled the next request in 31 ms. The startup, idle-unload path and cancellation wiring were also reviewed in LocalHost and the UI timer. No live paid requests. An extended idle soak and service outage exercise remain open.

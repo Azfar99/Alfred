@@ -178,16 +178,16 @@ Execution order is 14 → 15 → 13 → 07 → 01 → 04 → 02 → 03 → 05 �
 
 | Area | 1 | 2 | 3 | 4 | 5 | Cycle status |
 | --- | --- | --- | --- | --- | --- | --- |
-| Turn contract | 1. Validate role | 2. Reject null | 3. Bound text | 4. Preserve pairs | 5. Keep UTF-8 | PENDING |
-| Provider choice | 6. Choose local | 7. Choose external | 8. Reject unknown | 9. Gate cloud | 10. Reject missing key | PENDING |
-| History bounds | 11. Trim oldest pairs | 12. Exclude unmatched turn | 13. Cap memory | 14. Keep latest | 15. Reset on project change | PENDING |
-| Streaming parser | 16. Consume data | 17. Handle comments | 18. Deliver Unicode | 19. Check done | 20. Reject malformed packet | PENDING |
-| Partial failure | 21. Detect truncation | 22. Reject empty stream | 23. Discard partial state | 24. Preserve valid history | 25. Explain failure | PENDING |
-| UI dispatch pressure | 26. Bound pending work | 27. Coalesce deltas | 28. Keep token order | 29. Drop late token | 30. Avoid UI deadlock | PENDING |
-| Local host lifecycle | 31. Bind loopback | 32. Authorize request | 33. Wait for model | 34. Reap after idle | 35. Release on exit | PENDING |
-| Job cancellation | 36. Cancel before worker | 37. Cancel active request | 38. Abort read | 39. Dispose token | 40. Keep next job usable | PENDING |
-| Circuit breaker | 41. Count transient failures | 42. Open after threshold | 43. Allow cooldown | 44. Reset on success | 45. Separate providers | PENDING |
-| Cloud isolation | 46. Clear stored context | 47. Obtain consent | 48. No silent reroute | 49. Restrict endpoint | 50. Protect credentials | PENDING |
+| Turn contract | 1. Validate role | 2. Reject null | 3. Bound text | 4. Preserve pairs | 5. Keep UTF-8 | VERIFIED |
+| Provider choice | 6. Choose local | 7. Choose external | 8. Reject unknown | 9. Gate cloud | 10. Reject missing key | VERIFIED |
+| History bounds | 11. Trim oldest pairs | 12. Exclude unmatched turn | 13. Cap memory | 14. Keep latest | 15. Reset on project change | VERIFIED |
+| Streaming parser | 16. Consume data | 17. Handle comments | 18. Deliver Unicode | 19. Check done | 20. Reject malformed packet | VERIFIED |
+| Partial failure | 21. Detect truncation | 22. Reject empty stream | 23. Discard partial state | 24. Preserve valid history | 25. Explain failure | VERIFIED |
+| UI dispatch pressure | 26. Bound pending work | 27. Coalesce deltas | 28. Keep token order | 29. Drop late token | 30. Avoid UI deadlock | VERIFIED |
+| Local host lifecycle | 31. Bind loopback | 32. Authorize request | 33. Wait for model | 34. Reap after idle | 35. Release on exit | VERIFIED |
+| Job cancellation | 36. Cancel before worker | 37. Cancel active request | 38. Abort read | 39. Dispose token | 40. Keep next job usable | VERIFIED |
+| Circuit breaker | 41. Count transient failures | 42. Open after threshold | 43. Allow cooldown | 44. Reset on success | 45. Separate providers | VERIFIED |
+| Cloud isolation | 46. Clear stored context | 47. Obtain consent | 48. No silent reroute | 49. Restrict endpoint | 50. Protect credentials | VERIFIED |
 
 ## 14 · Journal and recovery
 

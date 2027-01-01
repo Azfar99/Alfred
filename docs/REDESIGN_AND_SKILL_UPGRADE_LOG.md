@@ -34,3 +34,5 @@ The [checkpoint ledger](MICRO_ENGINEERING_CHECKLISTS.md) distinguishes baseline,
 - **Verification.** A real model response of ৪২ exposed an English-only assertion. The journey now accepts the correct number in either script and requires both views to contain the completed response. The corrected journey passed with lookup supersession and cancellation.
 
 - **Trust boundaries.** Replaced file-name checks alone with a local drive check, ancestor inspection, locked read, final handle verification and strict decoding. Centralized per-message disclosure and validated provider choice. A fixed vocabulary now bounds journal events. Trust tests and database regression tests passed.
+
+- **Model transport.** Replaced per-token UI posting with a bounded ordered accumulator. Request serialization now starts from a validated provider-specific contract. Three transient failures pause only that provider for 20 seconds. Backend harness passed 29 checks. External service availability was not exercised.

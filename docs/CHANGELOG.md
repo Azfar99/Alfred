@@ -24,3 +24,7 @@ Exit the old application and retain it until verified. Choose a separate writabl
 ## 3.1 security review
 
 - Restrict imported text and recipe paths. Clear unsaved provider keys on navigation. Use explicit event codes and reject unknown providers. Added an offline security harness.
+
+## 3.1 provider reliability
+
+- Coalesce streaming UI work without delaying the first posted update. Validate role order and cap retained context. Track transient provider cooldowns independently.
