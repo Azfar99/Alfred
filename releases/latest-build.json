@@ -1,7 +1,10 @@
 {
-  "setup": "F:\\Alfred\\releases\\Alfred-2.0.1-Windows-x64-Setup.exe",
-  "bytes": 218817920,
-  "sha256": "a0c6340af971346bfaba264ebaa44b2dc3d8ba994295acefd5ac5534ed6ea583",
-  "payload": "F:\\Alfred\\build\\installer-payload-aaf66236daa94d398976aac9b85bbdcd\\app",
-  "payloadPruned": true
+  "version": "3.0.0",
+  "channel": "candidate",
+  "setup": "Alfred-3.0.0-Windows-x64-Portable-Setup.exe",
+  "bytes": 218875392,
+  "sha256": "26fa2cbdb1e9b9f6883394ca0faeccca69c51a3f52145430e0f43add0a982094",
+  "manifest": "Alfred-3.0.0-Windows-x64-Portable-Setup.exe.manifest.json",
+  "payloadFiles": 49,
+  "signed": false
 }
