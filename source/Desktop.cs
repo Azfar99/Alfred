@@ -25,7 +25,7 @@ namespace Alfred {
             {"Previous","আগের"},{"Next","পরের"},{"Apply","প্রয়োগ"},{"Switch","বদলান"},{"Active project","চলতি প্রকল্প"},
             {"Back up journal","ব্যাকআপ নিন"},{"Recover chats","পুনরুদ্ধার"},{"Enable / disable","চালু বা বন্ধ"},{"Remove","সরান"},
             {"Save provider","সেটিংস রাখুন"},{"Save voice","কণ্ঠ সেট করুন"},{"Install / update","যোগ বা আপডেট"},
-            {"Always on top","সব সময় উপরে"},{"Hide orb","অরব আড়াল করুন"},{"Reduced motion","কম নড়াচড়া"},
+            {"Daylight theme","দিনের আলো"},{"Always on top","সব সময় উপরে"},{"Hide orb","অরব আড়াল করুন"},{"Reduced motion","কম নড়াচড়া"},
             {"Snap near edges","কিনারায় আটকান"},{"Orb size","আকার"},{"Opacity %","অস্বচ্ছতা %"},
             {"Close window to exit Alfred","উইন্ডো বন্ধ করলে অ্যাপ বন্ধ হবে"},{"Guide","সহায়িকা"},
             {"Use this project's memories in local answers","লোকাল উত্তরে এই প্রকল্পের স্মৃতি ব্যবহার করুন"},
@@ -62,11 +62,12 @@ namespace Alfred {
             var reduce=Check(p,"Reduced motion",156);reduce.Checked=pref.ReduceMotion;
             var snap=Check(p,"Snap near edges",192);snap.Checked=pref.Snap;
             var exit=Check(p,"Close window to exit Alfred",228);exit.Checked=pref.ExitOnClose;
-            TextAt(p,"Click the orb for quick input. Right-click for settings. You can always get back from the tray. Startup is manual. Ctrl+1–9 switches pages. Ctrl+F searches this chat.",8,271,564,87,10,Fog);
+            var day=Check(p,"Daylight theme",264);day.Checked=pref.Daylight;
+            TextAt(p,"Click the orb for quick input. Right-click for settings. You can always get back from the tray. Startup is manual. Ctrl+1–9 switches pages. Ctrl+F searches this chat.",8,298,564,80,10,Fog);
             ButtonAt(p,"Apply",8,385,130,delegate{
                 profile.Change(v=>{v.OrbSize=(int)size.Value;v.Opacity=(int)opacity.Value;v.Pin=top.Checked;v.HideOrb=hide.Checked;
-                    v.ReduceMotion=reduce.Checked;v.Snap=snap.Checked;v.ExitOnClose=exit.Checked;v.Bengali=ui.SelectedIndex==1;});
-                Localize(this);UpdateOrb();Event("desktop.preferences");
+                    v.ReduceMotion=reduce.Checked;v.Snap=snap.Checked;v.ExitOnClose=exit.Checked;v.Bengali=ui.SelectedIndex==1;v.Daylight=day.Checked;});
+                Theme(day.Checked);Localize(this);LayoutRail();UpdateOrb();Event("desktop.preferences");
                 status.Text=profile.P.Bengali?"সেটিংস রাখা হয়েছে":"Desktop preferences saved.";
             },true);
             ButtonAt(p,"Guide",154,385,125,Guide);
@@ -109,11 +110,11 @@ namespace Alfred {
         void ShowQuick(){
             if(quick!=null&&!quick.IsDisposed){quick.Activate();return;}
             quick=new Form{Text="Alfred",TopMost=profile.P.Pin,ShowInTaskbar=false,StartPosition=FormStartPosition.Manual,
-                FormBorderStyle=FormBorderStyle.FixedToolWindow,BackColor=Color.FromArgb(20,28,41),ForeColor=Color.White,ClientSize=new Size(382,219),Font=new Font("Nirmala UI",10),KeyPreview=true};
+                FormBorderStyle=FormBorderStyle.FixedToolWindow,BackColor=Color.FromArgb(24,24,23),ForeColor=Color.White,ClientSize=new Size(382,219),Font=new Font("Nirmala UI",10),KeyPreview=true};
             var area=Screen.FromPoint(Location).WorkingArea;
             quick.Location=new Point(Math.Max(area.Left,Math.Min(area.Right-quick.Width,Left+diameter-quick.Width)),
                 Top+diameter+quick.Height<area.Bottom?Top+diameter:Math.Max(area.Top,Top-quick.Height));
-            quickState=new Label{Text=message,Bounds=new Rectangle(16,10,350,29),ForeColor=Studio.Mint,AutoEllipsis=true};
+            quickState=new Label{Text=message,Bounds=new Rectangle(16,10,350,29),ForeColor=Color.FromArgb(237,199,133),AutoEllipsis=true};
             quickReply=new Label{Text=recent,Bounds=new Rectangle(16,44,350,73),AutoEllipsis=true,UseMnemonic=false};
             var box=new TextBox{Bounds=new Rectangle(16,120,350,35),MaxLength=3500,AccessibleName="Quick question"};
             quick.Controls.AddRange(new Control[]{quickState,quickReply,box});
@@ -123,7 +124,7 @@ namespace Alfred {
             }};
             for(int i=0;i<4;i++){
                 var button=new Button{Text=labels[i],Bounds=new Rectangle(16+i*89,166,82,38),FlatStyle=FlatStyle.Flat,
-                    ForeColor=i==3?Color.Black:Color.White,BackColor=i==3?Studio.Mint:Color.FromArgb(32,44,60)};
+                    ForeColor=i==3?Color.Black:Color.White,BackColor=i==3?Color.FromArgb(237,199,133):Color.FromArgb(44,44,42)};
                 button.FlatAppearance.BorderSize=0;var click=actions[i];button.Click+=delegate{click();};quick.Controls.Add(button);
                 if(i==3)quick.AcceptButton=button;
             }

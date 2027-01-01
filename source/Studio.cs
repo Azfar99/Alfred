@@ -26,9 +26,8 @@ namespace Alfred {
     }
 
     sealed partial class Studio:Form {
-        internal static Color Mint=Color.FromArgb(116,229,194);
-        static Color Night=Color.FromArgb(13,19,29),Ink=Color.FromArgb(20,28,41),Tile=Color.FromArgb(32,44,60),
-            White=Color.FromArgb(239,245,251),Fog=Color.FromArgb(169,186,205),Blue=Color.FromArgb(151,193,255);
+        internal static Color Mint=Color.FromArgb(237,199,133);
+        static Color Night,Ink,Tile,White,Fog,Blue;
         readonly Profile profile;
         public Action<string> Submit,SaveVoice;
         public Action Listen,Stop,Toggle,Clear,ExitApp;
@@ -65,7 +64,7 @@ namespace Alfred {
             catch(Exception ex){MessageBox.Show(this,ex.Message,"Alfred",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
         }
         Button ButtonAt(Control parent,string text,int x,int y,int w,Action act,bool accent=false){
-            Button b=new Button{Text=text,FlatStyle=FlatStyle.Flat,Font=FontAt(10,true),BackColor=accent?Mint:Tile,ForeColor=accent?Night:White,Cursor=Cursors.Hand,AccessibleName=text};
+            Button b=new DeskButton{Reduced=()=>profile.P.ReduceMotion,Text=text,FlatStyle=FlatStyle.Flat,Font=FontAt(10,true),BackColor=accent?Mint:Tile,ForeColor=accent?Night:White,Cursor=Cursors.Hand,AccessibleName=text};
             b.FlatAppearance.BorderSize=0;b.Click+=delegate{Guard(act);};Place(parent,b,x,y,w,39);return b;
         }
         static TextBox Field(Control parent,string caption,int x,int top,int w,int max){
@@ -100,22 +99,16 @@ namespace Alfred {
         }
 
         public Studio(Profile settings){
-            profile=settings;Text="Alfred   /   Personal workspace";BackColor=Ink;ForeColor=White;Font=FontAt(10);
+            profile=settings;Palette(settings.P.Daylight);Text="Alfred   /   Personal workspace";BackColor=Ink;ForeColor=White;Font=FontAt(10);
             KeyPreview=true;AutoScaleMode=AutoScaleMode.None;StartPosition=FormStartPosition.CenterScreen;
-            ClientSize=new Size(1030,700);MinimumSize=new Size(900,635);Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+            ClientSize=new Size(1100,716);MinimumSize=new Size(900,635);Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             rail.BackColor=Night;Place(this,rail,0,0,207,Height);rail.Dock=DockStyle.Left;
-            TextAt(rail,"A L F R E D",23,23,177,40,17,Mint,true);
-            TextAt(rail,"PERSONAL   /   03",26,63,165,23,9,Fog);
-            for(int i=0;i<titles.Length;i++){
-                int index=i;
-                nav[i]=ButtonAt(rail,"   "+titles[i],13,89+i*39,181,delegate{View(index);});
-                nav[i].TextAlign=ContentAlignment.MiddleLeft;
-            }
-            wake=ButtonAt(rail,"Enable wake",16,588,175,delegate{Toggle();});wake.Anchor=AnchorStyles.Bottom|AnchorStyles.Left;
-            var exit=ButtonAt(rail,"Exit Alfred",16,640,175,delegate{ExitApp();});
+            Rail();
+            wake=ButtonAt(rail,"Enable wake",19,600,209,delegate{Toggle();});wake.Anchor=AnchorStyles.Bottom|AnchorStyles.Left;
+            var exit=ButtonAt(rail,"Exit Alfred",19,649,209,delegate{ExitApp();});
             exit.Anchor=wake.Anchor;exit.BackColor=Night;exit.ForeColor=Fog;
-            mic.ForeColor=Mint;Place(rail,mic,22,544,176,34);mic.Anchor=wake.Anchor;
-            Place(this,workspace,232,18,778,661);Stretch(workspace,true);
+            mic.ForeColor=Mint;Place(rail,mic,25,555,190,34);mic.Anchor=wake.Anchor;
+            Place(this,workspace,268,18,811,677);Stretch(workspace,true);
             for(int i=0;i<pages.Length;i++){
                 Panel p=new Panel{BackColor=Ink,Visible=false,AutoScroll=i>0};
                 Place(workspace,p,0,96,workspace.Width,workspace.Height-96);Stretch(p,true);pages[i]=p;
@@ -124,7 +117,7 @@ namespace Alfred {
             Place(workspace,meter,workspace.Width-193,14,170,32);meter.Anchor=AnchorStyles.Right|AnchorStyles.Top;
             status.ForeColor=Mint;status.AutoEllipsis=true;Place(workspace,status,9,54,workspace.Width-22,32);Stretch(status);
             Conversation();Memory();Skills();Models();Voice();Activity();Library();DesktopOptions();PadPage();
-            Reload();View(0);Working(false);Localize(this);
+            Reload();View(0);Working(false);Localize(this);LayoutRail();SizeChanged+=delegate{if(WindowState!=FormWindowState.Minimized)LayoutRail();};
             if(profile.Locked)Entry("Profile protected","Could not open the existing profile. Saving is disabled.");
             UpdateWelcome();
         }
@@ -329,6 +322,8 @@ namespace Alfred {
             if(index==6){offset=0;RefreshList();}
             if(index==5&&journal!=null)Guard(delegate{log.Text=journal.Activity();});
             for(int i=0;i<nav.Length;i++){
+                ((DeskButton)nav[i]).Selected=i==page;nav[i].TabStop=i==page;
+                nav[i].AccessibleDescription=i==page?"Current view":"Ctrl+"+(i+1);
                 nav[i].BackColor=i==page?Tile:Night;nav[i].ForeColor=i==page?Mint:Fog;pages[i].Visible=i==page;
             }
             project.Text=Tr(titles[page]);if(page==0)input.Focus();
@@ -368,6 +363,10 @@ namespace Alfred {
             transcript.AppendText(text);transcript.ScrollToCaret();
         }
         protected override bool ProcessCmdKey(ref Message msg,Keys key){
+            if(key==(Keys.Control|Keys.K)){FindView();return true;}
+            if(key==(Keys.Control|Keys.B)){Guard(ToggleRail);return true;}
+            if(key==(Keys.Control|Keys.N)){if(!working&&Clear!=null){ResetConversation();View(0);}return true;}
+            if(key==(Keys.Control|Keys.Shift|Keys.V)){if(!working&&Listen!=null)Listen();return true;}
             if(key==(Keys.Control|Keys.Shift|Keys.D)){View(8);return true;}
             if(key==(Keys.Control|Keys.F)){View(0);Guard(Search);return true;}
             if(key==Keys.Escape){if(Stop!=null)Stop();return true;}
@@ -387,7 +386,16 @@ namespace Alfred {
                         image.Save(Path.Combine(Program.Root,"build","ui"+i+".png"),System.Drawing.Imaging.ImageFormat.Png);
                     }
                 }
-                app.Size=app.MinimumSize;app.View(0);app.Working(true);
+                app.View(0);app.Theme(true);
+                if(app.BackColor!=light[0])throw new Exception("Daylight");
+                using(var preview=new Bitmap(app.Width,app.Height)){
+                    app.DrawToBitmap(preview,new Rectangle(Point.Empty,app.Size));
+                    preview.Save(Path.Combine(Program.Root,"build","daylight.png"),System.Drawing.Imaging.ImageFormat.Png);
+                }
+                app.Theme(false);
+                app.Size=app.MinimumSize;app.LayoutRail();
+                if(!app.slim||app.rail.Width!=64)throw new Exception("Compact rail");
+                app.View(0);app.Working(true);
                 if(app.send.Enabled||!app.interrupt.Enabled||!app.pages[0].Visible)throw new Exception("Action controls failed");
                 app.Working(false);app.Entry("Alfred","প্রথম");app.Append(" উত্তর");
                 if(app.welcome.Visible||!app.transcript.Visible||!app.transcript.Text.Contains("প্রথম উত্তর"))throw new Exception("Stream display failed");
