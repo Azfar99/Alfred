@@ -32,3 +32,5 @@ The [checkpoint ledger](MICRO_ENGINEERING_CHECKLISTS.md) distinguishes baseline,
 
 - **Journal and history.** Replaced a synchronous substring pass with cancellable, debounced, in-memory full-text and finite bilingual concept search. Added deterministic paging, schema checks and version-sensitive WAL. Replaced repeated commits during recovery with one transaction. Tests 1–48 and the desktop search journey passed. The search remains page-local and title-only. The audit does not claim embedding-level similarity.
 - **Verification.** A real model response of ৪২ exposed an English-only assertion. The journey now accepts the correct number in either script and requires both views to contain the completed response. The corrected journey passed with lookup supersession and cancellation.
+
+- **Trust boundaries.** Replaced file-name checks alone with a local drive check, ancestor inspection, locked read, final handle verification and strict decoding. Centralized per-message disclosure and validated provider choice. A fixed vocabulary now bounds journal events. Trust tests and database regression tests passed.

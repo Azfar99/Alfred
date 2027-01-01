@@ -207,15 +207,15 @@ Execution order is 14 → 15 → 13 → 07 → 01 → 04 → 02 → 03 → 05 �
 
 | Area | 1 | 2 | 3 | 4 | 5 | Cycle status |
 | --- | --- | --- | --- | --- | --- | --- |
-| DPAPI profile | 1. Protect profile | 2. Read as user | 3. Refuse corruption | 4. Preserve corrupt file | 5. Block overwrite | PENDING |
-| Credential removal | 6. Clear input | 7. Remove saved key | 8. Reload persisted state | 9. Reject empty token | 10. Avoid logging | PENDING |
-| Export isolation | 11. Export only facts | 12. Exclude credentials | 13. Exclude prompts | 14. Check permissions warning | 15. Delete test export | PENDING |
-| Draft clearance | 16. Clear main draft | 17. Clear quick draft | 18. Clear attachment | 19. Clear reply | 20. Forget pending question | PENDING |
-| Model text boundary | 21. Keep reply inert | 22. Reject tool markup | 23. Do not execute excerpts | 24. Retain question prefix | 25. Check edited prompt | PENDING |
-| Provider consent | 26. Default denial | 27. Show destination | 28. Show cost risk | 29. Reject missing consent | 30. Prevent fallback | PENDING |
-| Tool restrictions | 31. Block disabled tools | 32. Reject shell step | 33. Reject traversal | 34. Limit steps | 35. Pin child identity | PENDING |
-| Input file policy | 36. Restrict roots | 37. Bound bytes | 38. Reject malformed content | 39. Reject reparse paths | 40. Avoid cloud transfer | PENDING |
-| Audit privacy | 41. Exclude prompt text | 42. Exclude access token | 43. Limit event length | 44. Reject free-form message | 45. Prune history | PENDING |
+| DPAPI profile | 1. Protect profile | 2. Read as user | 3. Refuse corruption | 4. Preserve corrupt file | 5. Block overwrite | VERIFIED |
+| Credential removal | 6. Clear input | 7. Remove saved key | 8. Reload persisted state | 9. Reject empty token | 10. Avoid logging | VERIFIED |
+| Export isolation | 11. Export only facts | 12. Exclude credentials | 13. Exclude prompts | 14. Check permissions warning | 15. Delete test export | VERIFIED |
+| Draft clearance | 16. Clear main draft | 17. Clear quick draft | 18. Clear attachment | 19. Clear reply | 20. Forget pending question | VERIFIED |
+| Model text boundary | 21. Keep reply inert | 22. Reject tool markup | 23. Do not execute excerpts | 24. Retain question prefix | 25. Check edited prompt | VERIFIED |
+| Provider consent | 26. Default denial | 27. Show destination | 28. Show cost risk | 29. Reject missing consent | 30. Prevent fallback | VERIFIED |
+| Tool restrictions | 31. Block disabled tools | 32. Reject shell step | 33. Reject traversal | 34. Limit steps | 35. Pin child identity | VERIFIED |
+| Input file policy | 36. Restrict roots | 37. Bound bytes | 38. Reject malformed content | 39. Reject reparse paths | 40. Avoid cloud transfer | VERIFIED |
+| Audit privacy | 41. Exclude prompt text | 42. Exclude access token | 43. Limit event length | 44. Reject free-form message | 45. Prune history | VERIFIED |
 
 ## 16 · Release QA
 

@@ -20,3 +20,7 @@ Based on the public 2.x desktop tree at 8e846eb. Existing commands, timers, note
 ## Upgrading from 2.x
 
 Exit the old application and retain it until verified. Choose a separate writable location. There is no automatic import of old settings, notes or microphone state. Reconfigure devices in Voice. Preserve original personal files outside Git. Use the same Windows account for DPAPI recovery. The 2.0.1 installer and its manifest are historical artifacts.
+
+## 3.1 security review
+
+- Restrict imported text and recipe paths. Clear unsaved provider keys on navigation. Use explicit event codes and reject unknown providers. Added an offline security harness.

@@ -9,3 +9,7 @@
 3. The saved chat view was rendered, inspected and exercised with an immediate query change from English to সভা and navigation away during a pending search. The fixture passed on both views. No claim of a full screen-reader or display matrix.
 4. Scope, malformed schema, gap, orphan, cancelled lookup, unsupported version, duplicate destination and transaction failure cases exercised. SQLite 3.53.4 on this host supports memory-only FTS5. User-selected data stays DPAPI-protected. An in-memory index cannot defend against a process running as the current user.
 5. Changes and limits are in [storage](DATABASE_ARCHITECTURE.md). The next dependency is sector 15. See [the audit](REDESIGN_AND_SKILL_UPGRADE_LOG.md).
+
+## Sector 15 · VERIFIED for the listed local controls
+
+Run tests/journal.ps1 -Suite Trust. 44 assertions cover protected profile reads, export content and removal, hidden key clearing, command-shaped model output, non-executable documents, provider denial and destination, import restrictions and event allowlisting. The remaining evidence overlaps the 48 journal tests for event pruning, the native MCP child test and --desktop-check for compact draft clearing. File redirect classification is tested via a simulated attribute. No real credential or network share is required. The file picker checks the final opened handle. Manual adversarial review, external service behavior and organizational policy testing remain separate release conditions.
