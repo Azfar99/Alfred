@@ -45,7 +45,7 @@ namespace Alfred {
                 Entry(t.role=="user"?"You":"Alfred",t.content);
                 if(t.role=="assistant")lastReply=t.content;
             }
-            View(0);
+            if(Changed!=null)Changed(lastReply);View(0);
         }
         void Library(){
             var p=pages[6];

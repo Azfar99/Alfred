@@ -187,7 +187,7 @@ namespace Alfred {
             projectName=Field(p,"Active project",8,0,260,40);
             ButtonAt(p,"Switch",282,21,110,delegate{
                 string name=projectName.Text.Trim();if(name.Length==0)throw new ArgumentException("Enter a project name.");
-                profile.Change(v=>v.Project=name);Clear();transcript.Clear();Reload();
+                profile.Change(v=>v.Project=name);Clear();lastReply=recentPrompt=attachment="";transcript.Clear();Reload();
             });
             remember=Check(p,"Use this project's memories in local answers",71);
             remember.Click+=delegate{Guard(delegate{profile.Change(v=>v.UseMemory=remember.Checked);Reload();});};
@@ -197,19 +197,19 @@ namespace Alfred {
             facts=new ListBox();List(p,facts,190,173,"Saved memories");
             ButtonAt(p,"Forget selected",8,377,154,delegate{
                 Fact f=facts.SelectedItem as Fact;
-                if(f!=null&&Confirm("Forget this memory?")){profile.Change(v=>v.Facts.Remove(f));Event("memory.delete");RefreshFacts();Clear();transcript.Clear();}
+                if(f!=null&&Confirm("Forget this memory?")){profile.Change(v=>v.Facts.Remove(f));Event("memory.delete");RefreshFacts();Clear();lastReply=recentPrompt=attachment="";transcript.Clear();}
             });
             ButtonAt(p,"Export all",175,377,124,delegate{
                 if(Confirm("Write all projects as a readable, unencrypted JSON file under data?")){MessageBox.Show(this,profile.Export(),"Export saved");Event("memory.export");}
             });
             ButtonAt(p,"Forget all",312,377,125,delegate{
-                if(Confirm("Permanently forget all saved memories across all projects?")){profile.Change(v=>v.Facts.Clear());Event("memory.clear");Clear();transcript.Clear();RefreshFacts();}
+                if(Confirm("Permanently forget all saved memories across all projects?")){profile.Change(v=>v.Facts.Clear());Event("memory.clear");Clear();lastReply=recentPrompt=attachment="";transcript.Clear();RefreshFacts();}
             });
             ButtonAt(p,"Edit selected",451,377,139,delegate{
                 var f=facts.SelectedItem as Fact;if(f==null)return;
                 string text=Microsoft.VisualBasic.Interaction.InputBox("Update this memory","Alfred",f.Text).Trim();
                 if(text.Length==0)return;Profile.ValidateFact(text);
-                profile.Change(v=>f.Text=text);RefreshFacts();Clear();transcript.Clear();
+                profile.Change(v=>f.Text=text);RefreshFacts();Clear();lastReply=recentPrompt=attachment="";transcript.Clear();
             });
             TextAt(p,"Only explicitly saved facts persist. New chat clears the current conversation. Exports must be managed separately.",8,425,570,58,10,Fog);
         }
@@ -274,7 +274,7 @@ namespace Alfred {
                 profile.Change(v=>{
                     v.Model=model.Text;v.Style=style.Text;v.CloudModel=cloudName.Text.Trim();v.OllamaModel=ollamaName.Text.Trim();if(v.OllamaModel.ToLowerInvariant().Contains("cloud"))throw new ArgumentException("Use a local Ollama model.");
                     if(cloudKey.Text.Trim().Length>0)v.CloudKey=cloudKey.Text.Trim();
-                });Clear();transcript.Clear();Reload();Progress("Provider saved. New conversation started.");
+                });Clear();lastReply=recentPrompt=attachment="";transcript.Clear();Reload();Progress("Provider saved. New conversation started.");
             },true);
         }
         void Voice(){

@@ -26,7 +26,7 @@ namespace Alfred {
                 panel.Listen=ManualListen;
                 panel.Stop=StopAll;
                 panel.Toggle=delegate{if(paused)Resume();else Pause();};
-                panel.Clear=delegate{StopAll();turns.Clear();};
+                panel.Clear=delegate{StopAll();turns.Clear();UpdateQuick("");};
                 panel.ExitApp=Close;
                 panel.Snapshot=delegate{return turns.ToArray();};
                 panel.Restore=delegate(Turn[] items){turns.Clear();turns.AddRange(items);};
@@ -130,6 +130,7 @@ namespace Alfred {
             if(profile.P.Model=="Ollama"&&!Consent("Share this message with your configured Ollama service on this PC? Check that it uses local models only. No memory or prior turns are included.")){Feed("Status","Request cancelled.");return;}
             if(profile.P.Model=="OpenAI"&&!Consent("Send only this message to OpenAI? Your API account may be charged.\n\n"+raw)){Feed("Status","Cloud request cancelled.");return;}
             if(profile.P.Model=="Local"&&!Assets.ModelReady){
+                SetState("offline","Model not installed · Commands available");
                 Feed("Alfred","Local chat needs one model download. Open Models → Install chat. Voice commands still work.");return;
             }
             string prompt=raw,context=profile.Relevant(raw);
@@ -171,6 +172,7 @@ namespace Alfred {
                         if(voice&&!paused&&prefs.Follow&&followCount<2){followCount++;listenOnReady=true;}else followCount=0;
                     }
                     AfterWorker();
+                    if(!stopped&&problem!=null)SetState("error","Reply failed · see Conversation");
                 });
             });
         }
