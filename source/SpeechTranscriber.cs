@@ -106,9 +106,11 @@ namespace Alfred {
                 FileName = executable, WorkingDirectory = temp, UseShellExecute = false,
                 CreateNoWindow = true, RedirectStandardError = true, RedirectStandardOutput = true
             };
-            // Turbo uses the GPU; four host threads avoid starving the desktop. Never force an app vocabulary.
+            // English small benefitted from seven threads on a 16-logical-core host.
+            // Keep four on Bengali and automatic mode to preserve the tested noisy-name result.
+            int threads=!gpu&&language=="en"&&Environment.ProcessorCount>=16?7:4;
             info.Arguments = "-m " + Quote(model) + " -f " + Quote(audio) + " -l " + language +
-                " -t 4 -p 1 -nt -otxt -of " + Quote(output) + " -bs " + (gpu && (dictation || language == "bn") ? "3" : "1") +
+                " -t "+threads+" -p 1 -nt -otxt -of " + Quote(output) + " -bs " + (gpu && (dictation || language == "bn") ? "3" : "1") +
                 " -bo 1 -sns" + (gpu ? "" : " -ng");
             info.EnvironmentVariables["TEMP"] = temp;
             info.EnvironmentVariables["TMP"] = temp;
