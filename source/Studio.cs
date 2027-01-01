@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -163,8 +163,7 @@ namespace Alfred {
                 using(var open=new OpenFileDialog{Filter="Local text|*.txt;*.md;*.csv",RestoreDirectory=true}){
                     if(open.ShowDialog()!=DialogResult.OK)return;
                     var f=new FileInfo(open.FileName);
-                    if(f.Length>2000000||f.FullName.StartsWith(@"\\")||(f.Attributes&FileAttributes.ReparsePoint)!=0||!new[]{".txt",".csv",".md"}.Contains(f.Extension.ToLowerInvariant()))throw new IOException("Select a local text file under 2 MB.");
-                    attachment=File.ReadAllText(f.FullName, new UTF8Encoding(false,true));
+                    attachment=SelectedText.Read(f.FullName,false);
                     Entry("Document",f.Name+" · relevant lines will accompany your next local question. Click Attach again to remove.");
                 }
             });
@@ -227,8 +226,7 @@ namespace Alfred {
                 using(var open=new OpenFileDialog{Filter="Alfred skill|*.json",RestoreDirectory=true,InitialDirectory=Path.Combine(Program.Root,"skills")}){
                     if(open.ShowDialog()!=DialogResult.OK)return;
                     var file=new FileInfo(open.FileName);
-                    if(file.Length>8192||file.FullName.StartsWith(@"\\")||(file.Attributes&FileAttributes.ReparsePoint)!=0)throw new IOException("Select a small local JSON recipe.");
-                    var item=Recipe.Import(File.ReadAllText(file.FullName));
+                    var item=Recipe.Import(SelectedText.Read(file.FullName,true));
                     var old=profile.P.Skills.FirstOrDefault(x=>x.Id==item.Id);
                     if(old!=null&&item.Version<=old.Version)throw new InvalidDataException("Install a newer version.");
                     if(profile.P.Skills.Count>=32&&old==null)throw new IOException("Skill limit reached.");
@@ -255,6 +253,9 @@ namespace Alfred {
             });
             TextAt(p,"No third-party scripts or servers are started.",186,402,420,36,10,Fog);
         }
+        void RemoveCredential(){
+            cloudKey.Clear();profile.Change(v=>v.CloudKey="");
+        }
         void Models(){
             var p=pages[3];
             model=Choice(p,"Conversation provider",8,0,220,"Local","Ollama","OpenAI");
@@ -268,7 +269,7 @@ namespace Alfred {
             cloudName=Field(p,"OpenAI model ID",274,233,270,70);
             cloudKey=Field(p,"OpenAI key · encrypted for this user, leave blank to keep",8,305,430,512);
             cloudKey.UseSystemPasswordChar=true;
-            ButtonAt(p,"Remove key",446,326,136,delegate{if(Confirm("Remove the stored key?")){profile.Change(v=>v.CloudKey="");cloudKey.Clear();Progress("Key removed");}});
+            ButtonAt(p,"Remove key",446,326,136,delegate{if(Confirm("Remove the stored key?")){RemoveCredential();Progress("Key removed");}});
             TextAt(p,"Cloud mode prompts before sending a single message. No documents, saved memory, history or automatic fallback to cloud. API charges may apply.",8,372,580,67,10,Fog);
             ButtonAt(p,"Save provider",8,447,158,delegate{
                 profile.Change(v=>{
@@ -322,6 +323,7 @@ namespace Alfred {
         public void Progress(string value){activity.Text=value;status.Text=value;}
         void View(int index){
             if(page==6&&index!=6)CancelLookup();
+            if(page==3&&index!=3)cloudKey.Clear();
             page=index;if(page==0)UpdateWelcome();
             if(index==6){offset=0;RefreshList();}
             if(index==5&&journal!=null)Guard(delegate{log.Text=journal.Activity();});
@@ -395,6 +397,8 @@ namespace Alfred {
                 app.ShowTurns(new[]{new Turn("user","open calculator"),new Turn("assistant","sample")});
                 app.EditLast();
                 if(app.input.Text!="?open calculator"||app.lastReply!="sample")throw new Exception("History edit lost question mode");
+                app.View(3);app.cloudKey.Text="unsaved-test";app.View(0);
+                if(app.cloudKey.TextLength!=0)throw new Exception("Hidden credential was retained.");
                 app.Close();
             }
         }

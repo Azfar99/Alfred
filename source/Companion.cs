@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -130,8 +130,7 @@ namespace Alfred {
             }
             if(String.IsNullOrWhiteSpace(raw))return;
             if(quick==null||!quick.Visible)ShowPanel();Feed("You",raw);panel.MarkQuestion(raw);
-            if(profile.P.Model=="Ollama"&&!Consent("Share this message with your configured Ollama service on this PC? Check that it uses local models only. No memory or prior turns are included.")){Feed("Status","Request cancelled.");return;}
-            if(profile.P.Model=="OpenAI"&&!Consent("Send only this message to OpenAI? Your API account may be charged.\n\n"+raw)){Feed("Status","Cloud request cancelled.");return;}
+            if(!ProviderAccess.Confirm(profile.P.Model,raw,Consent)){Feed("Status","Request cancelled. Check the selected provider.");return;}
             if(profile.P.Model=="Local"&&!Assets.ModelReady){
                 SetState("offline","Model not installed · Commands available");
                 Feed("Alfred","Local chat needs one model download. Open Models → Install chat. Voice commands still work.");return;

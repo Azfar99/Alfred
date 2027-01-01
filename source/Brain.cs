@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -109,6 +109,7 @@ namespace Alfred {
         public string Answer(Preferences p,Turn[] history,string memories,string question,Action<string> state,Action<string> delta,CancellationToken token){
             var sw=Stopwatch.StartNew();FirstMs=-1;Provider=p.Model;
             try{
+                ProviderAccess.Validate(p);
                 string url,key,model;
                 if(p.Model=="OpenAI"){
                     if(String.IsNullOrWhiteSpace(p.CloudKey))throw new InvalidOperationException("No API key in Models.");
