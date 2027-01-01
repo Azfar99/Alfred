@@ -7,9 +7,9 @@ $alfredExe = Join-Path $alfredRoot 'Alfred.exe'
 New-Item -ItemType Directory -Path $alfredTemp, (Join-Path $alfredRoot 'build') -Force | Out-Null
 $env:TEMP = $alfredTemp
 $env:TMP = $env:TMPDIR = $alfredTemp
-$alfredCompiler = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-$alfredSpeech = 'C:\Windows\Microsoft.NET\assembly\GAC_MSIL\System.Speech\v4.0_4.0.0.0__31bf3856ad364e35\System.Speech.dll'
-$alfredWpf = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\WPF'
+$alfredCompiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+$alfredSpeech = Join-Path $env:WINDIR 'Microsoft.NET\assembly\GAC_MSIL\System.Speech\v4.0_4.0.0.0__31bf3856ad364e35\System.Speech.dll'
+$alfredWpf = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\WPF'
 $alfredSources = Get-ChildItem -LiteralPath (Join-Path $alfredRoot 'source') -Filter '*.cs' | Select-Object -ExpandProperty FullName
 & $alfredCompiler /nologo /target:winexe /platform:x64 /optimize+ /debug- /utf8output /codepage:65001 "/out:$alfredStaged" "/win32icon:$alfredRoot\installer\Alfred.ico" /r:Microsoft.VisualBasic.dll /r:System.Web.Extensions.dll /r:System.Security.dll /r:System.Net.Http.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll "/r:$alfredSpeech" "/r:$alfredWpf\UIAutomationClient.dll" "/r:$alfredWpf\UIAutomationTypes.dll" "/r:$alfredWpf\WindowsBase.dll" $alfredSources
 if ($LASTEXITCODE -ne 0) { throw 'Alfred compilation failed.' }

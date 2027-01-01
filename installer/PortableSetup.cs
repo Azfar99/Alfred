@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Alfred Portable Setup")]
-[assembly: AssemblyVersion("3.0.0.0")]
+[assembly: AssemblyVersion("3.1.0.0")]
 namespace AlfredSetup {
     static class Payload {
         public static void Extract(string folder,Action<int> progress) {
@@ -56,12 +56,12 @@ namespace AlfredSetup {
             }
             Application.EnableVisualStyles();
             var f=new Form{Text="Alfred  /  Windows x64",StartPosition=FormStartPosition.CenterScreen,ClientSize=new Size(605,338),
-                FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,BackColor=Color.FromArgb(20,28,41),ForeColor=Color.White,Font=new Font("Segoe UI",10)};
-            var title=new Label{Text="Alfred   3.0",ForeColor=Color.FromArgb(116,229,194),Font=new Font("Segoe UI",19,FontStyle.Bold),Left=24,Top=18,Width=530,Height=46};
+                FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,BackColor=Color.FromArgb(24,24,23),ForeColor=Color.White,Font=new Font("Segoe UI",10)};
+            var title=new Label{Text="Alfred   3.1",ForeColor=Color.FromArgb(237,199,133),Font=new Font("Segoe UI",19,FontStyle.Bold),Left=24,Top=18,Width=530,Height=46};
             var note=new Label{Text="Portable setup   ·   Windows x64   ·   .NET Framework 4.8 and VC++ x64 required\n\nSelect a new folder under a writable location. Your previous version and data will stay in place. Speech commands are included. Local chat and Bengali speech are optional downloads.",Left=26,Top=74,Width=552,Height=102};
-            var path=new TextBox{Text=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Alfred-3.0.0"),Left=28,Top=187,Width=433};
-            var pick=new Button{Text="Browse",Left=473,Top=184,Width=100,Height=32,BackColor=Color.FromArgb(46,64,84),FlatStyle=FlatStyle.Flat};
-            pick.Click+=delegate{using(var s=new FolderBrowserDialog{Description="Choose the parent directory"})if(s.ShowDialog()==DialogResult.OK)path.Text=Path.Combine(s.SelectedPath,"Alfred-3.0.0");};
+            var path=new TextBox{Text=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Alfred-3.1.0"),Left=28,Top=187,Width=433};
+            var pick=new Button{Text="Browse",Left=473,Top=184,Width=100,Height=32,BackColor=Color.FromArgb(44,44,42),FlatStyle=FlatStyle.Flat};
+            pick.Click+=delegate{using(var s=new FolderBrowserDialog{Description="Choose the parent directory"})if(s.ShowDialog()==DialogResult.OK)path.Text=Path.Combine(s.SelectedPath,"Alfred-3.1.0");};
             var bar=new ProgressBar{Left=28,Top=237,Height=8,Width=545};
             var install=new Button{Text="Install Alfred",Left=403,Top=268,Width=170,Height=42,BackColor=title.ForeColor,ForeColor=f.BackColor,FlatStyle=FlatStyle.Flat};
             f.FormClosing+=delegate(object o,FormClosingEventArgs e){if(!install.Enabled)e.Cancel=true;};

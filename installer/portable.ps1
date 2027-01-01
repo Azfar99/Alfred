@@ -5,7 +5,7 @@ Set-Location -LiteralPath $root
 $env:TEMP=$env:TMP=$env:TMPDIR=Join-Path $root 'temp'
 New-Item -Type Directory -Force -Path $env:TEMP | Out-Null
 if(!$SkipBuild){& .\build.ps1}
-$version='3.0.0'
+$version='3.1.0'
 if((Get-Item Alfred.exe).VersionInfo.FileVersion -ne "$version.0"){throw "Rebuild first"}
 $job=Join-Path $root ('build\package-'+[guid]::NewGuid().ToString('N'))
 $app=Join-Path $job 'app'
