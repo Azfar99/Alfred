@@ -11,7 +11,7 @@ $job=Join-Path $root ('build\package-'+[guid]::NewGuid().ToString('N'))
 $app=Join-Path $job 'app'
 $exe="Alfred-$version-Windows-x64-Portable-Setup.exe"
 New-Item -Type Directory -Path $app | Out-Null
-$files=@('Alfred.exe','COMMANDS-BN.txt','README.md','installer/THIRD-PARTY-NOTICES.txt','skills/briefing.json','models/ggml-small-q5_1.bin','models/silero_vad.onnx','models/wake/keywords.txt','models/wake/tokens.txt','engine/sherpa/sherpa-onnx-c-api.dll','engine/sherpa/onnxruntime.dll','engine/Release/whisper-cli.exe','engine/Release/whisper.dll','engine/Release/ggml-base.dll','engine/Release/ggml.dll')
+$files=@('Alfred.exe','COMMANDS-BN.txt','README.md','docs/workspace.png','installer/THIRD-PARTY-NOTICES.txt','skills/briefing.json','models/ggml-small-q5_1.bin','models/silero_vad.onnx','models/wake/keywords.txt','models/wake/tokens.txt','engine/sherpa/sherpa-onnx-c-api.dll','engine/sherpa/onnxruntime.dll','engine/Release/whisper-cli.exe','engine/Release/whisper.dll','engine/Release/ggml-base.dll','engine/Release/ggml.dll')
 foreach($pattern in @('models/wake/*.int8.onnx','engine/Release/ggml-cpu-*.dll','third-party/licenses/*.txt','docs/*.md')){
     foreach($f in Get-ChildItem -Path $pattern -File){$files+=$f.FullName.Substring($root.Length+1).Replace('\','/')}
 }
@@ -24,7 +24,11 @@ $manifest=foreach($rel in $files){
     Copy-Item -LiteralPath $file.FullName -Destination $target
     [ordered]@{path=$rel;size=$file.Length;sha256=(Get-FileHash -LiteralPath $target).Hash.ToLowerInvariant()}
 }
-[ordered]@{version=$version;files=$manifest}|ConvertTo-Json -Depth 5|Set-Content "$app\release-manifest.json" -Encoding utf8
+function Write-AlfredMetadata([string]$Path,[string]$Value){
+    [IO.File]::WriteAllText($Path,$Value.Replace([string][char]13,'')+[char]10)
+}
+$json=[ordered]@{version=$version;files=$manifest}|ConvertTo-Json -Depth 5
+Write-AlfredMetadata "$app\release-manifest.json" $json
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::CreateFromDirectory($app,"$job\payload.zip",[IO.Compression.CompressionLevel]::Fastest,$false)
 $hash=(Get-FileHash "$job\payload.zip").Hash
@@ -46,7 +50,7 @@ if(!$check.ExitCode -or !(Test-Path "$job\verification\validation.txt") -or !(Se
 Copy-Item -LiteralPath "$job\$exe" -Destination "releases\$exe"
 Copy-Item -LiteralPath "$app\release-manifest.json" -Destination "releases\$exe.manifest.json"
 $sha=(Get-FileHash "releases\$exe").Hash.ToLowerInvariant()
-[IO.File]::WriteAllText("$root\releases\$exe.sha256","$sha  $exe"+[Environment]::NewLine)
+Write-AlfredMetadata "$root\releases\$exe.sha256" "$sha  $exe"
 $latest=[ordered]@{
     version=$version
     channel='candidate'
@@ -57,5 +61,5 @@ $latest=[ordered]@{
     payloadFiles=$manifest.Count
     signed=$false
 }
-[IO.File]::WriteAllText("$root\releases\latest-build.json",($latest | ConvertTo-Json)+[Environment]::NewLine)
+Write-AlfredMetadata "$root\releases\latest-build.json" ($latest | ConvertTo-Json)
 Write-Output "Verified $($manifest.Count) payload files and native, UI, self-test and overwrite checks. $sha"
