@@ -1,0 +1,14 @@
+{
+  "Id": "brief",
+  "Name": "Desk briefing",
+  "Description": "Date, local time, RAM and workspace drive capacity",
+  "Version": 1,
+  "License": "CC0-1.0",
+  "Author": "Alfred",
+  "Steps": [
+    "date",
+    "clock",
+    "ram",
+    "storage"
+  ]
+}
