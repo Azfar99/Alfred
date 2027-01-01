@@ -4,6 +4,7 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Threading;
 using System.Windows.Forms;
 
 namespace Alfred {
@@ -32,12 +33,43 @@ namespace Alfred {
             catch(Exception e){if(!IsDisposed)storeState.Text=e.Message;}
             finally{storing=false;if(!IsDisposed)pages[6].Enabled=!working;}
         }
-        void RefreshList(){
-            if(journal==null)return;
+        CancellationTokenSource searching;
+        readonly Label searchStatus=new Label();
+        void CancelLookup(){
+            if(searching!=null){searching.Cancel();searching=null;}
+            if(saved!=null&&!saved.IsDisposed)saved.Items.Clear();
+        }
+        async void RefreshList(){
+            if(journal==null||saved==null||IsDisposed)return;
+            CancelLookup();
+            var current=searching=new CancellationTokenSource();
+            string scope=profile.P.Project,term=filter.Text;int start=offset;
+            var token=current.Token;
+            searchStatus.Text=Tr("Searching…");
             try{
-                saved.Items.Clear();foreach(var r in journal.Find(profile.P.Project,filter.Text,offset))saved.Items.Add(r);
-                if(saved.Items.Count>0)saved.SelectedIndex=0;
-            }catch(Exception e){storeState.Text=e.Message;}
+                if(term.Length>0)await Task.Delay(160,token);
+                var result=await Task.Run(()=>journal.Find(scope,term,start,token),token);
+                if(IsDisposed||searching!=current||scope!=profile.P.Project||offset!=start)return;
+                saved.BeginUpdate();
+                try{
+                    saved.Items.AddRange(result.ToArray());
+                    if(saved.Items.Count>0)saved.SelectedIndex=0;
+                }finally{saved.EndUpdate();}
+                searchStatus.Text=result.Count==0?Tr("No matches on this page"):Tr("Page")+" "+(1+start/80)+"   ·   "+result.Count;
+            }catch(OperationCanceledException){/* Superseded by another lookup. */}
+            catch(Exception e){
+                if(!IsDisposed&&searching==current){searchStatus.Text=Tr("Search unavailable");storeState.Text=e.Message;}
+            }finally{if(searching==current)searching=null;current.Dispose();}
+        }
+        async void NextPage(){
+            if(searching!=null||journal==null)return;
+            string scope=profile.P.Project;int start=offset;
+            try{
+                bool more=await Task.Run(()=>journal.HasPage(scope,start+80));
+                if(IsDisposed||page!=6||start!=offset||scope!=profile.P.Project||working||storing)return;
+                if(!more){searchStatus.Text=Tr("Last page");return;}
+                offset+=80;RefreshList();
+            }catch(Exception e){if(!IsDisposed)storeState.Text=e.Message;}
         }
         void ResetConversation(){
             Clear();input.Clear();transcript.Clear();UpdateWelcome();
@@ -57,10 +89,13 @@ namespace Alfred {
             var p=pages[6];
             try{journal=new Journal(Path.GetDirectoryName(profile.StoragePath));}
             catch(Exception ex){TextAt(p,"Journal is unavailable. Original files preserved.\n"+ex.Message,8,18,550,104,11,Fog);return;}
-            filter=Field(p,"Find saved titles on this page",8,0,293,100);
+            filter=Field(p,"Search titles on this page",8,0,293,100);
+            Disposed+=delegate{CancelLookup();};
+            searchStatus.ForeColor=Blue;searchStatus.AutoEllipsis=true;
+            Place(p,searchStatus,8,59,560,23);
             filter.TextChanged+=delegate{RefreshList();};
             ButtonAt(p,"Previous",315,20,106,delegate{offset=Math.Max(0,offset-80);RefreshList();});
-            ButtonAt(p,"Next",431,20,108,delegate{if(journal.Find(profile.P.Project,"",offset+80).Count>0)offset+=80;RefreshList();});
+            ButtonAt(p,"Next",431,20,108,NextPage);
             saved=new ListBox();List(p,saved,83,148,"Saved conversations");
             ButtonAt(p,"Save chat",8,242,135,delegate{
                 var copy=Snapshot();string scope=profile.P.Project;
@@ -78,7 +113,7 @@ namespace Alfred {
                     journal.Forget(profile.P.Project,record.Id);Event("chat.delete");RefreshList();storeState.Text="Deleted";
                 }
             });
-            TextAt(p,"Chat history stays off until you save. A journal backup includes all saved projects and the last 250 activity codes. It excludes API credentials and your preferences.",8,294,576,78,10,Fog);
+            TextAt(p,"Search up to 80 titles per page. Try meeting or সভা. Backups include all saved projects and the last 250 activity codes. Credentials and preferences stay separate.",8,294,576,78,10,Fog);
             ButtonAt(p,"Back up journal",8,386,179,delegate{
                 if(Confirm("Create a verified copy in "+Journal.Backups+"?"))StoreJob(delegate{string file=journal.Snapshot();journal.Audit("backup.created");return file;});
             });

@@ -160,6 +160,10 @@ namespace Alfred {
             }
             return String.IsNullOrWhiteSpace(query)?page:TitleSearch.Match(page,query,cancel);
         }
+        public bool HasPage(string project,int offset){
+            if(offset<0)throw new ArgumentOutOfRangeException("offset");
+            using(var db=new Sql(file))return db.Rows("SELECT id FROM chats WHERE scope=? ORDER BY created DESC,id DESC LIMIT 1 OFFSET ?",Scope(project),offset.ToString()).Count!=0;
+        }
         public Turn[] Open(string project,string id){
             using(var db=new Sql(file)){
                 var items=db.Rows("SELECT value,seq FROM messages JOIN chats ON chats.id=messages.chat WHERE chats.scope=? AND chats.id=? ORDER BY seq",Scope(project),id);

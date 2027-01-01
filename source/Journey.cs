@@ -15,6 +15,17 @@ namespace Alfred {
             profile.P.Bengali=false;Localize(this);
             if(!nav[0].Text.Contains("Conversation"))throw new Exception("Language not restored");
         }
+        internal async Task VerifySearch(){
+            string scope=profile.P.Project;
+            string fixture=journal.Save(scope,new[]{new Turn("user","meeting"),new Turn("assistant","test")});
+            try{
+                View(6);filter.Text="no result";filter.Text="সভা";
+                for(int i=0;i<150&&searching!=null;i++)await Task.Delay(20);
+                if(saved.Items.Count!=1||((Record)saved.SelectedItem).Id!=fixture)throw new Exception("Bilingual lookup or stale result");
+                filter.Text="meeting";View(0);await Task.Delay(210);
+                if(saved.Items.Count!=0||searching!=null)throw new Exception("Search escaped active view");
+            }finally{journal.Forget(scope,fixture);filter.Clear();CancelLookup();View(0);}
+        }
         internal bool ContainsReply(string text){return transcript.Text.Contains(text);}
     }
     sealed partial class Orb {
@@ -26,6 +37,7 @@ namespace Alfred {
                 profile.P.Speak=false;profile.P.HideOrb=true;paused=true;
                 ApplyDesktop();ShowPanel();panel.ValidateLabels();
                 if(speechInput!=null||!paused)throw new Exception("Unexpected mic startup");
+                await panel.VerifySearch();test("PASS saved search rapid replacement, bilingual result and view cancellation");
                 var skill=Recipe.Import(File.ReadAllText(Path.Combine(Program.Root,"skills","briefing.json")));
                 skill.Enabled=true;profile.P.Skills.Add(skill);
                 panel.Hide();ShowQuick();

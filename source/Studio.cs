@@ -187,7 +187,7 @@ namespace Alfred {
             projectName=Field(p,"Active project",8,0,260,40);
             ButtonAt(p,"Switch",282,21,110,delegate{
                 string name=projectName.Text.Trim();if(name.Length==0)throw new ArgumentException("Enter a project name.");
-                profile.Change(v=>v.Project=name);ResetConversation();query.Clear();if(filter!=null)filter.Clear();Reload();
+                profile.Change(v=>v.Project=name);ResetConversation();query.Clear();if(filter!=null)filter.Clear();CancelLookup();Reload();
             });
             remember=Check(p,"Use this project's memories in local answers",71);
             remember.Click+=delegate{Guard(delegate{profile.Change(v=>v.UseMemory=remember.Checked);Reload();});};
@@ -321,6 +321,7 @@ namespace Alfred {
         }
         public void Progress(string value){activity.Text=value;status.Text=value;}
         void View(int index){
+            if(page==6&&index!=6)CancelLookup();
             page=index;if(page==0)UpdateWelcome();
             if(index==6){offset=0;RefreshList();}
             if(index==5&&journal!=null)Guard(delegate{log.Text=journal.Activity();});
