@@ -61,7 +61,11 @@ namespace Alfred {
                     textBox.Text="?Return exactly the result of 20 + 22 as digits.";
                     ((Button)quick.AcceptButton).PerformClick();
                     await WaitForReply();
-                    if(!quickReply.Text.Contains("42")||!panel.ContainsReply("42")||turns.Count!=2)throw new Exception("Stream did not reach both views. "+quickReply.Text);
+                    if(turns.Count!=2||turns[1].role!="assistant")throw new Exception("Missing completed pair.");
+                    string result=turns[1].content;
+                    if(!System.Text.RegularExpressions.Regex.IsMatch(result,@"(?<!\d)(42|৪২)(?!\d)")||
+                       !quickReply.Text.Contains(result)||!panel.ContainsReply(result))
+                        throw new Exception("Model output did not agree across the two views.");
                     test("PASS model to compact and main views. first_ms="+brain.FirstMs+" total_ms="+brain.TotalMs);
                     string id=new Journal(Program.Data).Save(profile.P.Project,turns.ToArray());
                     turns.Clear();
