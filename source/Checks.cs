@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Diagnostics;
 using System.Threading;
@@ -11,6 +12,42 @@ namespace Alfred {
         static void Reject(Action action){
             try{action();}catch{return;}
             throw new Exception("Unexpected acceptance");
+        }
+        static string VerifyJournal(string parent){
+            string dir=Directory.CreateDirectory(Path.Combine(parent,"journal")).FullName;
+            string path=Path.Combine(dir,"journal.db");
+            var j=new Journal(dir);
+            string project="work' or 1=1 --";
+            var test=new[]{new Turn("user","ঢাকা test"),new Turn("assistant","response")};
+            string id=j.Save(project,test);
+            Reject(delegate{j.Open("other",id);});
+            Reject(delegate{j.Save(project,new[]{test[0],test[0]});});
+            Expect(j.Find(project,"",0).Count==1,"write rollback");
+            var time=Stopwatch.StartNew();for(int i=0;i<15;i++)Expect(j.Open(project,id)[0].content=="ঢাকা test","Unicode");
+            time.Stop();j.Audit("test.pass");Reject(delegate{j.Audit("invalid event contains private input");});
+            using(var db=new Sql(path)){
+                Expect(db.Rows("EXPLAIN QUERY PLAN SELECT id FROM chats WHERE scope=? ORDER BY created DESC","p").Any(row=>row[3].Contains("by_project")),"index");
+                Reject(delegate{db.Rows("INSERT INTO messages VALUES('orphan',1,'invalid')");});
+                db.Rows("DROP TABLE events");db.Rows("PRAGMA user_version=1");
+            }
+            j=new Journal(dir);j.Audit("migration.ok");
+            Expect(j.Activity().Contains("migration.ok"),"migration");
+            if(Environment.GetEnvironmentVariable("ALFRED_TEST_RECOVERY")=="1"){
+                string snapshot=j.Snapshot();
+                string recovered=Path.Combine(parent,"recovered");
+                Journal copy=Journal.Recovery(snapshot,recovered);
+                Expect(copy.Open(project,id)[1].content=="response","restore");
+                File.Delete(Path.Combine(recovered,"journal.db"));Directory.Delete(recovered);
+                File.Delete(snapshot);
+            }
+            j.Forget(project,id);
+            using(var db=new Sql(path)){
+                Expect(db.Rows("SELECT * FROM messages").Count==0,"cascade");
+                db.Rows("PRAGMA user_version=999");
+            }
+            Reject(delegate{new Journal(dir);});
+            File.Delete(path);Directory.Delete(dir);
+            return "PASS Windows SQLite transactions, isolation, Unicode, index, migration, rollback, foreign keys, delete. 15 reads ms "+time.ElapsedMilliseconds+Environment.NewLine;
         }
         public static string Run(){
             string dir=Directory.CreateDirectory(Path.Combine(Program.Temp,Guid.NewGuid().ToString("N"))).FullName;
@@ -49,8 +86,8 @@ namespace Alfred {
                     input.Custom="hey alfred";input.KeywordFile=WakeSetup.Create(input.Custom,1,Program.Root);input.ValidateModels();
                 }
                 Reject(delegate{SpeechTranscriber.SelectCpuModel(dir,"bn");});
-                return "PASS protected storage, consent, scope, export, erasure, damaged profile, workflows, MCP subprocess, stream integrity, cancellation, missing key";
-            }finally{File.Delete(Path.Combine(dir,"profile.v1"));Directory.Delete(dir);}
+                return VerifyJournal(dir)+"PASS protected storage, consent, scope, export, erasure, damaged profile, workflows, MCP subprocess, stream integrity, cancellation, missing key";
+            }finally{File.Delete(Path.Combine(dir,"profile.v1"));if(!Directory.EnumerateFileSystemEntries(dir).Any())Directory.Delete(dir);}
         }
         public static void Benchmark(string mode){
             string report=Path.Combine(Program.Root,"build",mode+".txt");
