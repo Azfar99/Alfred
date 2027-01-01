@@ -1,0 +1,275 @@
+{
+  "version": "3.1.0",
+  "files": [
+    {
+      "path": "Alfred.exe",
+      "size": 342016,
+      "sha256": "2ecafc635940da2801dcc460b01f71f3d11d3ce98621fcd3551a127d5d01ad6c"
+    },
+    {
+      "path": "COMMANDS-BN.txt",
+      "size": 16313,
+      "sha256": "0be0d7e16abe920cb0a301dd05bc15c57c7d1d755f5ad61ed1d8069d2f507e71"
+    },
+    {
+      "path": "README.md",
+      "size": 4225,
+      "sha256": "a39fbe1763135772eb2867795607125c2a4bd5d7c86612ea8e280a36e59d16d8"
+    },
+    {
+      "path": "docs/workspace.png",
+      "size": 47760,
+      "sha256": "4eda85942d03b8a6150c57bc62fa5408d11cd518cc581451fc17b51488bacb69"
+    },
+    {
+      "path": "installer/THIRD-PARTY-NOTICES.txt",
+      "size": 1325,
+      "sha256": "cbbbfbacaa38cfeb9149bc6fa2b7265794725285fcba4354c225f3cc8a22f0f8"
+    },
+    {
+      "path": "skills/briefing.json",
+      "size": 247,
+      "sha256": "ee2b9502ee4eb01aa27df104b0591fea7f0780f2c89badde4ea488fe09f448ca"
+    },
+    {
+      "path": "models/ggml-small-q5_1.bin",
+      "size": 190085487,
+      "sha256": "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb"
+    },
+    {
+      "path": "models/silero_vad.onnx",
+      "size": 643854,
+      "sha256": "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6"
+    },
+    {
+      "path": "models/wake/keywords.txt",
+      "size": 184,
+      "sha256": "c5acbcf7f0c970a3a732d72bea59e567a4ecac8f7c07c46a635e2d1dba905dd4"
+    },
+    {
+      "path": "models/wake/tokens.txt",
+      "size": 5006,
+      "sha256": "fd2ded4050a55d2b1578870ba8697d02371980217806b7558bd0a5cc60f3ba53"
+    },
+    {
+      "path": "engine/sherpa/sherpa-onnx-c-api.dll",
+      "size": 4605952,
+      "sha256": "2729a0da3fbd20fb4e14e157f7cc0e00af848b55f04121319d445c138aeba214"
+    },
+    {
+      "path": "engine/sherpa/onnxruntime.dll",
+      "size": 17799168,
+      "sha256": "7f66f939a881baf4f46a2216496798edf4a1429878b646d12674aa62f27d8a25"
+    },
+    {
+      "path": "engine/Release/whisper-cli.exe",
+      "size": 479744,
+      "sha256": "331dba46d6427105d2b802cdbc7eae916ea1c5abf9b0d3b5cfe460d8db8e4366"
+    },
+    {
+      "path": "engine/Release/whisper.dll",
+      "size": 1370112,
+      "sha256": "034396d75bb5720c1851674ff64a96192b58f6927b68d334ebd254ce6cad9674"
+    },
+    {
+      "path": "engine/Release/ggml-base.dll",
+      "size": 693248,
+      "sha256": "bede0d6b2d387236ecd2b5dd676d51c8984b5b6e0ae461a12174e9c01345c5f0"
+    },
+    {
+      "path": "engine/Release/ggml.dll",
+      "size": 62464,
+      "sha256": "31fe18616d872af9b6134b47a6dff8072ae4ecbe5df0273f4f8dc36766c9db8e"
+    },
+    {
+      "path": "models/wake/decoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx",
+      "size": 277985,
+      "sha256": "e40ff43297abe815e8898494c17e71bba2152d9d40fa3eb803f75d0f7533329a"
+    },
+    {
+      "path": "models/wake/encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx",
+      "size": 4807159,
+      "sha256": "1e721676515bcd42a186979733981213c66c80db680e1cc582dfedf3be76e678"
+    },
+    {
+      "path": "models/wake/joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx",
+      "size": 163380,
+      "sha256": "eae9da0c7e1e6c6a3f4cc42d167899c388f6c6701b94cb96320e4f55df79624c"
+    },
+    {
+      "path": "engine/Release/ggml-cpu-alderlake.dll",
+      "size": 1009664,
+      "sha256": "d8f5c56ea490394eeae8b271650f2647aecd039a542d6df9e0140726e62a4603"
+    },
+    {
+      "path": "engine/Release/ggml-cpu-cannonlake.dll",
+      "size": 1049600,
+      "sha256": "74127b40abd4f595d9db6af0fa313a02e18ff42fc228bfa05281e7c788dd4507"
+    },
+    {
+      "path": "engine/Release/ggml-cpu-cascadelake.dll",
+      "size": 1061376,
+      "sha256": "4b11c427b844eeac87529af9a8d94b35aad2024666beb2a35e59fe3077e4b81e"
+    },
+    {
+      "path": "engine/Release/ggml-cpu-haswell.dll",
+      "size": 1010688,
+      "sha256": "1306b1014c8118d27234d8ddc0e66ced1f8c8476bf85071595fd182ea9b7263b"
+    },
+    {
+      "path": "engine/Release/ggml-cpu-icelake.dll",
+      "size": 1061376,
+      "sha256": "2b4dc4c66e7d8fe2807283816e9cf3b7f7d0556f59df34069871e37eab8aed40"
+    },
+    {
+      "path": "engine/Release/ggml-cpu-sandybridge.dll",
+      "size": 1026560,
+      "sha256": "04edbdebc01a1d421062a960881a4f34d520d99693999518243f332406444c6e"
+    },
+    {
+      "path": "engine/Release/ggml-cpu-skylakex.dll",
+      "size": 1049600,
+      "sha256": "1774714cf93621406ff35344b54715619a83242ae3e331e44d98a3b35ce801be"
+    },
+    {
+      "path": "engine/Release/ggml-cpu-sse42.dll",
+      "size": 862720,
+      "sha256": "f060318772c4c2dbac312bbfff6ea700b85dbc502bb38585a7186d06d549301a"
+    },
+    {
+      "path": "engine/Release/ggml-cpu-x64.dll",
+      "size": 866816,
+      "sha256": "4b4b05caba40d4309b5d710ef74c59ba190516b8489f27bdb1ba11ae33c6e9d3"
+    },
+    {
+      "path": "third-party/licenses/ggml-MIT.txt",
+      "size": 1078,
+      "sha256": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d"
+    },
+    {
+      "path": "third-party/licenses/miniaudio-license.txt",
+      "size": 2597,
+      "sha256": "457f1b500e0adf6bc059edddfa78a2f62012e7c3bb43476c20e0bd23b25ba0eb"
+    },
+    {
+      "path": "third-party/licenses/onnxruntime-MIT.txt",
+      "size": 1073,
+      "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c"
+    },
+    {
+      "path": "third-party/licenses/sherpa-onnx-Apache-2.0.txt",
+      "size": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "third-party/licenses/silero-vad-MIT.txt",
+      "size": 1075,
+      "sha256": "2e63e9a38b6e8fc0c7bc37ce174caca1862870856c6daf5697cfb785e925520b"
+    },
+    {
+      "path": "third-party/licenses/whisper-MIT.txt",
+      "size": 1078,
+      "sha256": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d"
+    },
+    {
+      "path": "third-party/licenses/Whisper-models-MIT.txt",
+      "size": 1063,
+      "sha256": "b5d65a59060e68c4ff940e1eddfa6f94b2d68fdf58ed7f4dd57721c997e35e9d"
+    },
+    {
+      "path": "docs/ACCESSIBILITY_REVIEW.md",
+      "size": 2184,
+      "sha256": "1f0a8c8d676c576662ff769525c0282d478f8f38269cf0d02d4b95e46aae2225"
+    },
+    {
+      "path": "docs/ACQUIRED_SKILLS_AND_STACK_LEDGER.md",
+      "size": 22051,
+      "sha256": "68a584f36dd656de431bd25c9cd53e7f263ecbcff595a7d63d07635d8071078c"
+    },
+    {
+      "path": "docs/ARCHITECTURE.md",
+      "size": 1481,
+      "sha256": "59ede1bf745072f5307014f0ca36589626de24ff071c214ffa933abf124be11a"
+    },
+    {
+      "path": "docs/CHANGELOG.md",
+      "size": 3294,
+      "sha256": "7d76512441903bff866d4600dde766241c7ad245d08684d62edc1bf1c58683d9"
+    },
+    {
+      "path": "docs/DATABASE_ARCHITECTURE.md",
+      "size": 4388,
+      "sha256": "a242cbd9189dc9ba838b7f83e3d33633475d6fec60002cc321c19e60e11cdad1"
+    },
+    {
+      "path": "docs/DEVELOPMENT.md",
+      "size": 3493,
+      "sha256": "9e50f97df75d226a321d472b391f6527fc7f4a7ca351d51eb9b3c306a383d927"
+    },
+    {
+      "path": "docs/ENGINEERING_KNOWLEDGE_BASE.md",
+      "size": 6840,
+      "sha256": "7601d54b9aca4c910c501b02ff45fab7447f94f37c15dbc2b77882b89588c6d3"
+    },
+    {
+      "path": "docs/FEATURE_STATUS.md",
+      "size": 5157,
+      "sha256": "3b7aa9928ff1264526d1800387b271b36aaecc6daa39eca1058d64587dde8b4b"
+    },
+    {
+      "path": "docs/IMPLEMENTATION_MATRIX.md",
+      "size": 3885,
+      "sha256": "995f8c406a53c9622992d82fac44cb733ef58086cbce3cdf5b4883ca8563092d"
+    },
+    {
+      "path": "docs/MICRO_ENGINEERING_CHECKLISTS.md",
+      "size": 24265,
+      "sha256": "c5aa6736d0c82eb6a714547a65794650e8ddc78cc0b096333711b8cdd3c75b16"
+    },
+    {
+      "path": "docs/NEXT_STEPS.md",
+      "size": 3180,
+      "sha256": "445f5a790c264e2d5a6cfa91e4a677ef1ae9e352920141a978f5a68e15264519"
+    },
+    {
+      "path": "docs/REDESIGN_AND_SKILL_UPGRADE_LOG.md",
+      "size": 6423,
+      "sha256": "3a86e7c3863c4d64577cef1dc632f7cc0e6b0d09bf8f9efcb81ce4baeb8d3876"
+    },
+    {
+      "path": "docs/REPOSITORY_FORENSIC_REPORT.md",
+      "size": 2559,
+      "sha256": "457d969f1fdcd04b17da6fdde30aedb2b1ef64806662094bd90ec6001bcafa62"
+    },
+    {
+      "path": "docs/RESEARCH_FINDINGS.md",
+      "size": 7830,
+      "sha256": "f61d7e4d88b46cd989fe18b74a5e8f2a680c71de65924a828b1b888b3810ce0e"
+    },
+    {
+      "path": "docs/SECURITY_REVIEW.md",
+      "size": 3364,
+      "sha256": "75917de64a0f84c94546e2afc8545523b38e4e82672fb34b9ef827298fc44058"
+    },
+    {
+      "path": "docs/TESTING_REPORT.md",
+      "size": 4694,
+      "sha256": "e0e548326fbd904d0f5414823fa603528a21148842458c6601032b92ed634c99"
+    },
+    {
+      "path": "docs/UI_UX_DESIGN_SPECIFICATION.md",
+      "size": 3599,
+      "sha256": "298a2fedd7b8dcf65fd8d32f28039e91f4fedb4bb080340c04e2920d9ebcfbf4"
+    },
+    {
+      "path": "docs/USER_GUIDE.md",
+      "size": 10051,
+      "sha256": "561f4cd249849d40f2f7c7233e184c73e06950bf318ed22d07e08a059a23dfb0"
+    },
+    {
+      "path": "docs/VOICE_BENCHMARKS.md",
+      "size": 4069,
+      "sha256": "c13905c9249f835e5e02f0e694170a7de7dfac3e45c4f080ca6fcedc5b32648e"
+    }
+  ]
+}
