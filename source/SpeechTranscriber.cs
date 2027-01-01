@@ -77,7 +77,7 @@ namespace Alfred {
                     }
                 }
                 return Run(Path.Combine(root, "engine", "Release", "whisper-cli.exe"),
-                           File.Exists(Path.Combine(root,"models","ggml-small-q5_1.bin"))?Path.Combine(root,"models","ggml-small-q5_1.bin"):Path.Combine(root, "models", "ggml-bengali-q5_1.bin"),
+                           SelectCpuModel(root,language),
                            audio, output, token, language, dictation, false, watch);
             }
             catch(Exception error) {
@@ -85,6 +85,13 @@ namespace Alfred {
                 throw;
             }
             finally { lock(gate) { elapsedMs = watch.ElapsedMilliseconds; running = false; } }
+        }
+        internal static string SelectCpuModel(string root,string language){
+            string bn=Path.Combine(root,"models","ggml-bengali-q5_1.bin");
+            string small=Path.Combine(root,"models","ggml-small-q5_1.bin");
+            if(language=="bn"&&File.Exists(bn)&&new FileInfo(bn).Length==190085487)return bn;
+            if(!File.Exists(small)||new FileInfo(small).Length<1000000)throw new IOException("Whisper model missing. Run git lfs pull or reinstall the portable build.");
+            return small;
         }
         string Run(string executable, string model, string audio, string output, CancellationToken token,
                    string language, bool dictation, bool gpu, Stopwatch totalWatch) {
@@ -118,7 +125,7 @@ namespace Alfred {
                     lock(gate) {
                         if(disposed) throw new OperationCanceledException("Transcription stopped.");
                         CheckCancellation(token);
-                        process.Start(); active = process; actualLanguage = language; backend = gpu ? "Whisper large-v3-turbo Q5 / CUDA" : "Whisper multilingual small Q5 / CPU";
+                        process.Start(); active = process; actualLanguage = language; backend = gpu ? "Whisper large-v3-turbo Q5 / CUDA" : (model.EndsWith("bengali-q5_1.bin")?"Whisper Bengali Q5 / CPU":"Whisper multilingual small Q5 / CPU");
                     }
                     try { process.PriorityClass = ProcessPriorityClass.BelowNormal; } catch { }
                     process.BeginErrorReadLine(); process.BeginOutputReadLine();

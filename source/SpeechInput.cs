@@ -125,7 +125,8 @@ namespace Alfred {
                 }finally{if(pointer!=IntPtr.Zero)Sherpa.DestroyKeywordResult(pointer);}
             }
         }
-        static bool AllowedWake(string phrase){string value=(phrase??"").Replace('_',' ').Trim().ToLowerInvariant();return value=="hello alfred"||value=="hey alfred"||value=="okay alfred"||value=="ok alfred";}
+        public string Custom="",KeywordFile="";
+        bool AllowedWake(string phrase){if(Custom!="")return String.Equals(phrase.Replace('_',' '),Custom,StringComparison.OrdinalIgnoreCase);string value=(phrase??"").Replace('_',' ').Trim().ToLowerInvariant();return value=="hello alfred"||value=="hey alfred"||value=="okay alfred"||value=="ok alfred";}
         void CreateNative(){
             Sherpa.Load(nativeDir);
             string wake=Path.Combine(modelDir,"wake");
@@ -136,7 +137,7 @@ namespace Alfred {
             config.model.transducer.joiner=Find(wake,"joiner-*.int8.onnx");
             config.model.tokens=Path.Combine(wake,"tokens.txt");config.model.num_threads=1;config.model.provider="cpu";
             config.max_active_paths=4;config.num_trailing_blanks=1;config.keywords_score=2.5f;config.keywords_threshold=0.25f;
-            config.keywords_file=Path.Combine(wake,"keywords.txt");
+            config.keywords_file=KeywordFile.Length==0?Path.Combine(wake,"keywords.txt"):KeywordFile;
             if(!File.Exists(config.keywords_file))throw new FileNotFoundException("Alfred keyword definitions are missing.",config.keywords_file);
             spotter=Sherpa.CreateKeywordSpotter(ref config);if(spotter==IntPtr.Zero)throw new IOException("Keyword model could not be loaded.");
             Sherpa.VadConfig vc=new Sherpa.VadConfig();
