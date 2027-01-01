@@ -25,9 +25,14 @@ namespace Alfred {
         static string MakeIpcId(){using(var hash=System.Security.Cryptography.SHA256.Create()){byte[] bytes=hash.ComputeHash(Encoding.UTF8.GetBytes(Root.ToLowerInvariant()));return BitConverter.ToString(bytes,0,8).Replace("-","");}}
         public static EventWaitHandle PanelEvent,ListenEvent,QuitEvent,PreviewEvent;
         [STAThread] static void Main(string[] args) {
+            System.Net.ServicePointManager.SecurityProtocol=System.Net.SecurityProtocolType.Tls12;
             Directory.CreateDirectory(Data);Directory.CreateDirectory(Temp);
             Environment.SetEnvironmentVariable("TEMP",Temp);Environment.SetEnvironmentVariable("TMP",Temp);
             Environment.CurrentDirectory=Root;
+            if(args.Length>0&&args[0]=="--verify-sources"){
+                Directory.CreateDirectory(Path.Combine(Root,"build"));
+                try{Assets.Probe();}catch(Exception ex){File.WriteAllText(Path.Combine(Root,"build","sources.err"),ex.GetType().Name+(ex is System.Net.WebException?" "+((System.Net.WebException)ex).Status+" "+(((System.Net.WebException)ex).Response==null?"":(((System.Net.HttpWebResponse)((System.Net.WebException)ex).Response).StatusCode.ToString()+" "+((System.Net.WebException)ex).Response.ResponseUri.Host)):""));Environment.ExitCode=1;}return;
+            }
             if(args.Length>0&&args[0]=="--ui-check"){
                 Native.SetProcessDPIAware();Application.EnableVisualStyles();
                 try{Studio.Test();}catch(Exception e){File.WriteAllText(Path.Combine(Root,"build","ui.err"),e.ToString());Environment.ExitCode=1;}return;
@@ -502,7 +507,7 @@ namespace Alfred {
         [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h,out Rect rect);
         [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h,int command);
         [DllImport("user32.dll")] static extern bool DestroyIcon(IntPtr h);
-        public static Icon TrayGlyph(){using(Bitmap b=new Bitmap(32,32,PixelFormat.Format32bppArgb))using(Graphics g=Graphics.FromImage(b)){g.SmoothingMode=SmoothingMode.AntiAlias;g.Clear(Color.Transparent);using(Pen blue=new Pen(Color.FromArgb(54,190,255),2.6f))g.DrawEllipse(blue,3,6,26,20);using(Pen pink=new Pen(Color.FromArgb(236,85,218),1.8f))g.DrawEllipse(pink,7,3,18,26);using(SolidBrush core=new SolidBrush(Color.FromArgb(185,240,255)))g.FillEllipse(core,13,13,6,6);IntPtr h=b.GetHicon();try{return (Icon)Icon.FromHandle(h).Clone();}finally{DestroyIcon(h);}}}
+        public static Icon TrayGlyph(){using(Bitmap b=new Bitmap(32,32,PixelFormat.Format32bppArgb))using(Graphics g=Graphics.FromImage(b)){g.SmoothingMode=SmoothingMode.AntiAlias;g.Clear(Color.Transparent);using(Pen ring=new Pen(Color.FromArgb(76,184,255),2.7f))g.DrawArc(ring,2,2,27,27,35,290);using(Pen glyph=new Pen(Studio.Mint,2.7f))g.DrawLines(glyph,new[]{new Point(9,22),new Point(16,9),new Point(23,22)});using(var dot=new SolidBrush(Studio.Mint))g.FillEllipse(dot,14,18,4,4);IntPtr h=b.GetHicon();try{return (Icon)Icon.FromHandle(h).Clone();}finally{DestroyIcon(h);}}}
         [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,StringBuilder name,int count);
         public static bool IsDesktop(IntPtr h){StringBuilder name=new StringBuilder(128);GetClassName(h,name,name.Capacity);string s=name.ToString();return s=="Progman"||s=="WorkerW"||s=="Shell_TrayWnd";}
         [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int width,int height,uint flags);

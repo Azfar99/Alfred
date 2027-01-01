@@ -11,6 +11,19 @@ namespace Alfred {
         const string WeightUrl="https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf";
         const string LlamaUrl="https://github.com/ggml-org/llama.cpp/releases/download/b13880/llama-b13880-bin-win-vulkan-x64.zip";
         const string VoiceUrl="https://huggingface.co/rhasspy/piper-voices/resolve/8d2c956a41f53fda9e69322732b123196795ab29/bn/bn_BD/google/medium/bn_BD-google-medium.onnx";
+        const string ASR="https://media.githubusercontent.com/media/Azfar99/Alfred/8e846eb6b5a70314787f8637c018308afdd5e14d/models/ggml-bengali-q5_1.bin";
+        const string Piper="https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip";
+        public static void Probe(){
+            string report=Path.Combine(Program.Root,"build","sources.txt");File.WriteAllText(report,"");
+            foreach(string uri in new[]{WeightUrl,LlamaUrl,Piper,VoiceUrl,VoiceUrl+".json",ASR}){
+                var req=(HttpWebRequest)WebRequest.Create(uri);
+                req.Timeout=20000;req.ReadWriteTimeout=20000;req.AddRange(0,3);req.UserAgent="Alfred/3";req.KeepAlive=false;
+                using(var response=(HttpWebResponse)req.GetResponse()){
+                    if(response.ResponseUri.Scheme!="https"||response.GetResponseStream().ReadByte()<0)throw new IOException();
+                    File.AppendAllText(report,new Uri(uri).Host+" "+(int)response.StatusCode+Environment.NewLine);
+                }
+            }
+        }
         public static string Hash(string path){
             using(var h=SHA256.Create())using(var f=File.OpenRead(path))
                 return BitConverter.ToString(h.ComputeHash(f)).Replace("-","").ToLowerInvariant();
@@ -29,7 +42,7 @@ namespace Alfred {
             if(offset>0&&Hash(part)==expected){offset=-1;}
             if(offset>=0){
                 var req=(HttpWebRequest)WebRequest.Create(url);
-                req.Timeout=90000;req.ReadWriteTimeout=90000;req.UserAgent="Alfred/3";
+                req.Timeout=90000;req.ReadWriteTimeout=90000;req.UserAgent="Alfred/3";req.KeepAlive=false;
                 if(offset>0)req.AddRange(offset);
                 using(token.Register(req.Abort))
                 using(var response=(HttpWebResponse)req.GetResponse()){
@@ -59,11 +72,11 @@ namespace Alfred {
         }
         public static void Install(int mode,Action<string> state,CancellationToken token){
             if(mode==2){
-                Fetch("https://media.githubusercontent.com/media/Azfar99/Alfred/8e846eb6b5a70314787f8637c018308afdd5e14d/models/ggml-bengali-q5_1.bin",
+                Fetch(ASR,
                       "a5a806b5832c18d0763d897ba01b1c3679910876417b4f7f2e3818d8eed85bde",Path.Combine(Program.Root,"models","ggml-bengali-q5_1.bin"),false,state,token);
             }else if(mode==1){
                 string dir=Path.Combine(Program.Root,"engine","voice");
-                Fetch("https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip","f3c58906402b24f3a96d92145f58acba6d86c9b5db896d207f78dc80811efcea",dir,true,state,token);
+                Fetch(Piper,"f3c58906402b24f3a96d92145f58acba6d86c9b5db896d207f78dc80811efcea",dir,true,state,token);
                 Fetch(VoiceUrl+".json","d33f871f293f8351498884ee61b23eba39daf92e760e997d7532d819258788fb",Path.Combine(dir,"bn.onnx.json"),false,state,token);
                 Fetch(VoiceUrl,"825dd8c2315957e0287a14b9744eca1852a688bc369ae33cf8d005b28d9e4ab1",Path.Combine(dir,"bn.onnx"),false,state,token);
             }
