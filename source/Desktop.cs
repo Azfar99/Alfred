@@ -10,7 +10,7 @@ namespace Alfred {
     sealed partial class Studio {
         readonly Dictionary<Control,string> originals=new Dictionary<Control,string>();
         readonly Dictionary<string,string> bengali=new Dictionary<string,string>{
-            {"Conversation","আলাপ"},{"Memory","স্মৃতি"},{"Skills","দক্ষতা"},{"Voice","কণ্ঠ"},{"Activity","কার্যকলাপ"},
+            {"Ask Alfred","লিখুন"},{"Conversation","আলাপ"},{"Memory","স্মৃতি"},{"Skills","দক্ষতা"},{"Voice","কণ্ঠ"},{"Activity","কার্যকলাপ"},
             {"Models","মডেল"},{"Saved chats","সংরক্ষিত আলাপ"},{"Desktop","ডেস্কটপ"},{"Send","পাঠান"},{"New chat","নতুন আলাপ"},
             {"Exit Alfred","বন্ধ করুন"},{"Pause mic","মাইক বন্ধ"},{"Enable wake","ডাকলে শুনুন"},{"Local time","সময়"},
             {"Attach text","ফাইল দিন"},{"Save a fact","মনে রাখুন"},{"Copy reply","কপি করুন"},{"Edit last","সম্পাদনা"},
@@ -43,7 +43,7 @@ namespace Alfred {
                 if(c.HasChildren)Localize(c);
             }
             wake.Text=Tr(muted?"Enable wake":"Pause mic");
-            project.Text=Tr(titles[page]);
+            project.Text=Tr(titles[page]);UpdateWelcome();
         }
         public void OpenView(int index){View(index);}
         void DesktopOptions(){

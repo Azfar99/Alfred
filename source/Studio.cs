@@ -126,17 +126,15 @@ namespace Alfred {
             Conversation();Memory();Skills();Models();Voice();Activity();Library();DesktopOptions();
             Reload();View(0);Working(false);Localize(this);
             if(profile.Locked)Entry("Profile protected","Could not open the existing profile. Saving is disabled.");
-            Entry("Alfred","কী নিয়ে কাজ করব?  Ask a question or try a command.");
-            Entry("Try it","What time is it?      /remember I prefer short answers");
-            if(!Assets.ModelReady)Entry("Setup","Open Models to install private chat. No key is needed for local mode.");
+            UpdateWelcome();
         }
         void Conversation(){
             Panel p=pages[0];
             provider.ForeColor=Blue;Place(p,provider,10,2,400,30);provider.AutoEllipsis=true;
             var fresh=ButtonAt(p,"New chat",p.Width-127,0,110,delegate{
-                if(working)return;ResetConversation();Entry("Alfred","New conversation");
+                if(working)return;ResetConversation();input.Focus();
             });fresh.Anchor=AnchorStyles.Right|AnchorStyles.Top;
-            ConsoleBox(p,transcript,55,p.Height-253,"Conversation");
+            ConsoleBox(p,transcript,55,p.Height-253,"Conversation");BuildWelcome(p);
             string[] hints={"What time is it?","এখন কয়টা বাজে","/remember "};
             string[] names={"Local time","বাংলায় সময়","Save a fact"};
             for(int i=0;i<hints.Length;i++){
@@ -151,7 +149,9 @@ namespace Alfred {
             compose.Anchor=AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right;
             input.BackColor=Tile;input.ForeColor=White;input.Font=FontAt(12);input.BorderStyle=BorderStyle.None;
             input.MaxLength=3500;input.AccessibleName="Ask Alfred · বাংলা or English";
-            Place(compose,input,14,12,compose.Width-132,36);Stretch(input);
+            var prompt=TextAt(compose,"Ask Alfred",14,6,95,40,10,Blue,true);
+            prompt.Click+=delegate{input.Focus();};
+            Place(compose,input,113,12,compose.Width-231,36);Stretch(input);
             send=ButtonAt(compose,"Send",compose.Width-102,7,95,Send,true);send.Anchor=AnchorStyles.Top|AnchorStyles.Right;
             input.KeyDown+=delegate(object s,KeyEventArgs e){if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;Guard(Send);}};
             talk=ButtonAt(p,"Talk   Ctrl+Alt+A",8,p.Height-53,166,delegate{Listen();});
@@ -321,7 +321,7 @@ namespace Alfred {
         }
         public void Progress(string value){activity.Text=value;status.Text=value;}
         void View(int index){
-            page=index;
+            page=index;if(page==0)UpdateWelcome();
             if(index==6){offset=0;RefreshList();}
             if(index==5&&journal!=null)Guard(delegate{log.Text=journal.Activity();});
             for(int i=0;i<nav.Length;i++){
@@ -340,13 +340,14 @@ namespace Alfred {
         public void Working(bool value){
             if(journal!=null)pages[6].Enabled=!value&&!storing;
             pages[7].Enabled=!value;
-            working=value;send.Enabled=input.Enabled=!working;interrupt.Enabled=working;
+            welcome.Enabled=!value;working=value;send.Enabled=input.Enabled=!working;interrupt.Enabled=working;
             for(int i=1;i<=4;i++)pages[i].Enabled=!working;
             wake.Enabled=!working||!muted;
             if(!working&&page==0&&Visible)input.Focus();
         }
         public void Entry(string name,string value){
             if(IsDisposed)return;
+            welcome.Visible=false;transcript.Visible=true;
             if(name=="You")recentPrompt=value;
             if(Changed!=null&&value.Length>0)Changed(value);
             if(transcript.TextLength>60000)transcript.Clear();
@@ -373,7 +374,7 @@ namespace Alfred {
                 app.Location=new Point(-4000,-4000);app.StartPosition=FormStartPosition.Manual;app.ShowInTaskbar=false;
                 app.Show();Application.DoEvents();app.Status("paused","",true,0,"bn");
                 string got="";app.Submit=s=>got=s;app.input.Text="বাংলা";app.send.PerformClick();
-                if(!app.transcript.Text.Contains("Ask a question")||got!="বাংলা")throw new Exception("Input failed");
+                if(!app.welcome.Visible||app.headline.Text.Length==0||got!="বাংলা")throw new Exception("Input failed");
                 for(int i=0;i<app.pages.Length;i++){
                     app.View(i);Application.DoEvents();
                     using(var image=new Bitmap(app.Width,app.Height)){
@@ -384,11 +385,11 @@ namespace Alfred {
                 app.Size=app.MinimumSize;app.View(0);app.Working(true);
                 if(app.send.Enabled||!app.interrupt.Enabled||!app.pages[0].Visible)throw new Exception("Action controls failed");
                 app.Working(false);app.Entry("Alfred","প্রথম");app.Append(" উত্তর");
-                if(!app.transcript.Text.Contains("প্রথম উত্তর"))throw new Exception("Stream display failed");
+                if(app.welcome.Visible||!app.transcript.Visible||!app.transcript.Text.Contains("প্রথম উত্তর"))throw new Exception("Stream display failed");
                 app.Clear=delegate{};app.Restore=delegate(Turn[] items){};
                 app.input.Text="old draft";app.attachment="old document";app.recentPrompt="prior request";app.lastReply="prior response";
                 app.ResetConversation();
-                if(app.input.TextLength!=0||app.transcript.TextLength!=0||app.attachment+app.lastReply+app.recentPrompt!="")throw new Exception("Draft carried over");
+                if(!app.welcome.Visible||app.input.TextLength!=0||app.transcript.TextLength!=0||app.attachment+app.lastReply+app.recentPrompt!="")throw new Exception("Draft carried over");
                 app.input.Text="unrelated draft";
                 app.ShowTurns(new[]{new Turn("user","open calculator"),new Turn("assistant","sample")});
                 app.EditLast();

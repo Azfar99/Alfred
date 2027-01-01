@@ -40,7 +40,7 @@ namespace Alfred {
             }catch(Exception e){storeState.Text=e.Message;}
         }
         void ResetConversation(){
-            Clear();input.Clear();transcript.Clear();
+            Clear();input.Clear();transcript.Clear();UpdateWelcome();
             attachment=recentPrompt=lastReply="";
         }
         public void MarkQuestion(string prompt){recentPrompt="?"+prompt;}
