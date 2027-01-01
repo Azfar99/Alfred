@@ -7,7 +7,7 @@ using System.Threading;
 namespace Alfred {
     static class Assets {
         public static readonly string Model=Path.Combine(Program.Root,"models","Qwen3.5-4B-Q4_K_M.gguf");
-        public static bool ModelReady {get{return File.Exists(Model)&&new FileInfo(Model).Length==2740937888L;}}
+        public static bool ModelReady {get{return File.Exists(Path.Combine(Program.Root,"engine","chat","llama-server.exe"))&&File.Exists(Model)&&new FileInfo(Model).Length==2740937888L;}}
         const string WeightUrl="https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf";
         const string LlamaUrl="https://github.com/ggml-org/llama.cpp/releases/download/b13880/llama-b13880-bin-win-vulkan-x64.zip";
         const string VoiceUrl="https://huggingface.co/rhasspy/piper-voices/resolve/8d2c956a41f53fda9e69322732b123196795ab29/bn/bn_BD/google/medium/bn_BD-google-medium.onnx";
@@ -28,7 +28,18 @@ namespace Alfred {
             using(var h=SHA256.Create())using(var f=File.OpenRead(path))
                 return BitConverter.ToString(h.ComputeHash(f)).Replace("-","").ToLowerInvariant();
         }
+        static HttpWebResponse OpenDownload(HttpWebRequest request,string part,long offset){
+            try{return (HttpWebResponse)request.GetResponse();}
+            catch(WebException e){
+                using(var response=e.Response as HttpWebResponse){
+                    if(offset<=0||response==null||response.StatusCode!=HttpStatusCode.RequestedRangeNotSatisfiable)throw;
+                }
+                File.Delete(part);
+                throw new IOException("Saved fragment is invalid. Retry to download from the beginning.");
+            }
+        }
         static void Fetch(string url,string expected,string target,bool archive,Action<string> state,CancellationToken token){
+            token.ThrowIfCancellationRequested();
             string name=Path.GetFileName(target);
             if(File.Exists(target)&&Hash(target)==expected)return;
             if(archive&&Directory.Exists(target)){
@@ -45,9 +56,14 @@ namespace Alfred {
                 req.Timeout=90000;req.ReadWriteTimeout=90000;req.UserAgent="Alfred/3";req.KeepAlive=false;
                 if(offset>0)req.AddRange(offset);
                 using(token.Register(req.Abort))
-                using(var response=(HttpWebResponse)req.GetResponse()){
+                using(var response=OpenDownload(req,part,offset)){
                     if(response.ResponseUri.Scheme!="https")throw new IOException("Insecure download.");
-                    if(response.StatusCode!=HttpStatusCode.PartialContent)offset=0;
+                    if(response.StatusCode==HttpStatusCode.PartialContent){
+                        string range=response.Headers[HttpResponseHeader.ContentRange]??"";
+                        if(!range.StartsWith("bytes "+offset.ToString(System.Globalization.CultureInfo.InvariantCulture)+"-",StringComparison.OrdinalIgnoreCase))
+                            throw new IOException("Unexpected server offset. Saved partial download preserved.");
+                    }else if(response.StatusCode==HttpStatusCode.OK)offset=0;
+                    else throw new IOException("Unexpected server response.");
                     using(var file=new FileStream(part,offset>0?FileMode.Append:FileMode.Create,FileAccess.Write))
                     using(var input=response.GetResponseStream()){
                         var buffer=new byte[1024*128];int n;
@@ -68,6 +84,9 @@ namespace Alfred {
             if(!archive){File.Move(part,target);return;}
             string stage=Path.Combine(Program.Temp,Guid.NewGuid().ToString("N"));
             ZipFile.ExtractToDirectory(part,stage);
+            token.ThrowIfCancellationRequested();
+            if(!File.Exists(Path.Combine(stage,name=="chat"?"llama-server.exe":@"piper\piper.exe")))
+                throw new IOException("Runtime executable missing from the verified archive.");
             Directory.Move(stage,target); File.Delete(part);
         }
         public static void Install(int mode,Action<string> state,CancellationToken token){
