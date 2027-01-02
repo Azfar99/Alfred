@@ -12,12 +12,12 @@ A desktop companion for Bangla and English. Use the floating orb for a short que
 
 ## Install
 
-1. Download [Windows portable setup](https://media.githubusercontent.com/media/Azfar99/Alfred/main/releases/Alfred-3.1.1-Windows-x64-Portable-Setup.exe) and compare its [SHA-256](releases/Alfred-3.1.1-Windows-x64-Portable-Setup.exe.sha256) using PowerShell Get-FileHash. A tiny text file is a Git LFS pointer. Use the download link or Git LFS to get the installer.
-2. On Windows 11 x64 with .NET Framework 4.8 and the Microsoft Visual C++ x64 runtime, open the setup and choose a **new** writable folder on a local drive. Keep your earlier installation and personal data until you have tested the new one. On the development workstation use the F drive. Do not override an organizational security block.
-3. Open Alfred.exe. Click Talk for one utterance or type a command. Try “What time is it?” and “এখন কয়টা বাজে”. Use the tray to reopen or exit.
+1. Download [Windows desktop setup](https://media.githubusercontent.com/media/Azfar99/Alfred/main/releases/Alfred-3.1.1-Windows-x64-Portable-Setup.exe) and compare its [SHA-256](releases/Alfred-3.1.1-Windows-x64-Portable-Setup.exe.sha256) using PowerShell Get-FileHash. A tiny text file is a Git LFS pointer. Use the download link or Git LFS to get the installer.
+2. On Windows 11 x64 with .NET Framework 4.8 and the Microsoft Visual C++ x64 runtime, open the setup and choose a **new** writable folder on a local drive. Exit Alfred from its tray and uninstall a previously registered copy before installing into another folder. Choose what to keep when prompted. On the development workstation use the F drive. Do not override an organizational security block.
+3. Use the **Alfred** desktop shortcut to open the dashboard, including when the orb is already running. Click Talk for one utterance or type a command. Try “What time is it?” and “এখন কয়টা বাজে”. Use the tray to reopen or exit.
 4. For general answers open **Models → Local chat**. It fetches about 2.8 GB of pinned Qwen3.5-4B and llama.cpp assets. Allow room for the download and model memory. Vulkan acceleration is recommended. No hosted key is needed. For Bengali output, install বাংলা voice. For explicit Bengali recognition, review the optional বাংলা ASR model terms and select বাংলা in Voice. Downloads require network access.
 
-**Storage** — optional chat snapshots and local settings stay in data under the installation. Closing the window hides it to the tray unless changed in Desktop. The setup does not register an OS service, shortcut or automatic startup. To uninstall, exit from the tray, preserve your records and remove the portable folder. Backups are separate. See [data and recovery](docs/DATABASE_ARCHITECTURE.md).
+**Storage** — optional chat snapshots and local settings stay in data under the installation. Closing the window hides it to the tray unless changed in Desktop. Setup creates a per-user shortcut and an uninstall entry. No service or startup task is installed. Exit from the tray, then use **Control Panel → Programs and Features → Alfred → Uninstall**. Separate checkboxes remove downloaded packages and personal data. Both default to keep. Bundled speech, the app and its temporary cache are always removed. Backups and unrelated files are separate. The Control Panel entry uses Windows PowerShell with the local script policy unchanged. If local scripts are restricted, open Uninstall.exe directly and remove the two remaining maintenance files after successful uninstallation. See [data and recovery](docs/DATABASE_ARCHITECTURE.md).
 
 [Changes since 2.x](docs/CHANGELOG.md) · [Speech benchmarks](docs/VOICE_BENCHMARKS.md) · [Remaining release gates](docs/NEXT_STEPS.md)
 
@@ -28,6 +28,10 @@ Choose **Enable wake** on Home or press Ctrl+Alt+M. Say “Hi Alfred”, “Hell
 Open **Voice** with Ctrl+5. Use **Check mic** while paused, try the two voice previews and select your headphones or speakers before saving. The deep preset uses a lower pitch, a Windows male voice when available and the Bengali pack’s speaker 9. Bengali recognition takes priority when installed and no explicit language has been saved. Switch to English for English commands. Automatic language selection can take longer.
 
 Open **Activity** with Ctrl+6 to see separate app and model working sets. Unload an idle model manually or enable **Unload local chat after every reply**. This saves memory between requests at the cost of reloading the weights. The default idle times are 20 seconds in the foreground and 5 seconds with both windows hidden. Search for RAM, mic or মাইক with Ctrl+K.
+
+## Everyday tasks
+
+Try **Open my movies folder**, **How much space is left on F drive?**, **Write a short letter to Sam requesting leave for Friday**, or **সর্বশেষ খবর বাংলাদেশ**. The app looks in known local media locations. Verify the selected app, target or URL when prompted. **Research Solar System** uses Bing after confirmation. News uses dated Google News results. Alfred reads the first result and lists up to three links. Results are snippets from external services and can be wrong or unavailable. Internet searches send the query to the selected service. Chat and speech run locally by default.
 
 ## Dictate and review
 

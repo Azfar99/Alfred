@@ -22,6 +22,10 @@ The revised local prompt passed two short letters and two questions in English a
 
 A synthetic English question and two Bengali questions produced the intended topics, correct capital cities and non-silent reply audio. End of input to rendered WAV took 3.27, 3.99 and 2.91 seconds respectively. An earlier randomized Bengali synthesis misrecognized a keyword. The reproducible tests use a fixed Piper voice with random variation disabled. These samples do not predict headset performance. The subsequent 40-turn run peaked at 906 MiB with 5,282 MiB of private commit. First text on a warm model took 300 ms median and 362 ms p95.
 
+## Installation checks
+
+Maintenance tests run all four combinations of retaining and deleting optional packages and personal files, check rejection of path traversal and preserve unrelated files. The package verifier extracts to a new folder and compares each file hash. The network smoke test obtained HTTP 200 from the website URL produced by the router and retrieved live search and news results. This test does not operate a browser or send messages.
+
 ## Reproduction
 
 Build with build.ps1. Use --conversation-check for the synthetic question-to-audio path, --everyday-check for routing, folder lookup, drafts and answers, and --public-check for fixed network queries to example.com, Bing and Google News. Run tests/journal.ps1 -Suite Editor for the isolated Windows editor. Run Alfred.exe with --wake-check for synthetic wake samples, --memory-check for 40 local questions and a restart, --ui-check for layout and navigation, or --desktop-check for the desktop workflow. The full test set assumes local weights, installed English Windows voices and the Bengali packs. Only --mic-level-check opens the default input briefly to read counters. Only --output-check plays the short test signals. Neither runs on app startup. Keep build reports and generated audio out of Git.
