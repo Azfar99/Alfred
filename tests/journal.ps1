@@ -1,4 +1,4 @@
-﻿param([ValidateSet('Journal','Trust','Backend')] [string]$Suite='Journal')
+﻿param([ValidateSet('Journal','Trust','Backend','Editor')] [string]$Suite='Journal')
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $root
