@@ -1,5 +1,12 @@
 # Alfred changes
 
+## 3.1.1 · Windows candidate
+
+- Separate wake greetings from commands with an audio handoff that preserves the next word. Enable wake on Home and preview the selected output device in Voice.
+- Decode short commands in a smaller audio window. Keep full context for long dictation.
+- Run one local chat worker on demand with bounded caches, explicit idle release and Windows job cleanup for model workers.
+- Find features by English or Bengali keyword. Inspect live process working sets and request earlier model release in Activity.
+
 ## 3.1.0 candidate · 2027-01-02
 
 - Upgraded saved conversations to schema v3. Added guarded WAL, a stable sort index, bilingual title retrieval, debounced background lookup, transaction-wide import rollback and 48 journal checks. A 3.0 build cannot open an upgraded journal. Use separate folders and retain a pre-upgrade snapshot.

@@ -1,4 +1,20 @@
-# Alfred 3.1.0 verification
+# Alfred 3.1.1 verification
+
+## Windows workstation measurements
+
+The builds ran on a 16 GB Windows host with a Ryzen 7 5700X and RTX 3060. Results are local observations. GPU memory, committed address space, physical working set and startup latency are distinct. Measurements vary with shader compilation, file caching and question length.
+
+- Local Qwen3.5-4B, 40 generated turns with a rolling 8-pair history and one worker. The selected 32-token physical batch peaked at 960 MiB working set. Turn 40 used 958 MiB and 5,411 MiB of Windows private commit. The first response began in 3,603 ms. Subsequent first text took 284 ms median and 294 ms p95. The worker exited on release and reloaded in 2,256 ms. Earlier 64-token batch trials peaked at 983 and 1,236 MiB. The older 3.1.0 three-question run had peaked at 3,143 MiB. The new three-question run reached 800 MiB. These figures are per process and impose no hard limit.
+- Automatic release waits until the response stream is complete. It may retire an idle process early if host memory is low, the model working set exceeds 1,024 MiB or Windows private commit exceeds 5,632 MiB. A reply in progress can exceed those values.
+- Existing seven local clips, same audio and explicit languages. Median final decode fell from 3,123 to 1,281 ms. Maximum sampled recognition working set fell from 360 to 323 MiB. Six normalized clips matched. The mixed-language meeting question still contained errors.
+- Two Windows synthetic voices, 30 greeting, command and negative fixtures, including four wake-to-decoder command paths. All matched. These tests do not establish live speaker accuracy or guarantee that a physical headset was audible.
+- Journal, trust and backend proof suites passed 48, 44 and 29 checks. The desktop test covers local completion, history, cancellation and actual process release. The UI check visits nine views and repeats 180 transitions, including guarded manual release and bilingual search. Offscreen timing excludes display latency.
+
+## Reproduction
+
+Build with build.ps1. Run Alfred.exe with --wake-check for synthetic wake samples, --memory-check for 40 local questions and a restart, --ui-check for layout and navigation, or --desktop-check for the desktop workflow. The full test set assumes local weights, installed English Windows voices and the Bengali packs. Only --mic-level-check opens the default input briefly to read counters. Only --output-check plays the short test signals. Neither runs on app startup. Keep build reports and generated audio out of Git.
+
+## 3.1.0 historical baseline
 
 Start with [current evidence and limits](FEATURE_STATUS.md), [the voice comparison](VOICE_BENCHMARKS.md) and [release gates](NEXT_STEPS.md). The following observations are retained as the previous baseline.
 

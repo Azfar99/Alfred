@@ -1,5 +1,11 @@
 # Alfred interaction specification
 
+## 3.1.1 desktop decisions
+
+The home view puts the wake switch and speaker configuration next to the first question. The navigation rail uses a focusable current item and shortcut labels. A single keyboard search accepts English and Bengali aliases. Activity samples the two working sets while that view is visible. Model release controls are disabled during work.
+
+Design references include [shadcn sidebar](https://ui.shadcn.com/docs/components/sidebar), [command search](https://ui.shadcn.com/docs/components/command), [Flowbite](https://flowbite.com/docs/components/sidebar/) and [Mobbin](https://mobbin.com/explore/web/ui-elements/search-bar) for navigation and discovery. [Lucide](https://lucide.dev/guide/design/icon-design-guide) informed the icon spacing. [SaaSFrame](https://www.saasframe.io/categories/dashboard), [Uiverse](https://uiverse.io/buttons), [HyperUI](https://www.hyperui.dev/) and [Aceternity](https://ui.aceternity.com/components/cards) provided examples of resource status, buttons, keyboard access and grouping. Alfred draws the controls and emblem locally in WinForms. No web framework, remote font, analytics service or copied design asset is required.
+
 ## Evidence and scope
 
 The first integrated build already has six destinations, a native tray, a movable layered window and a streaming conversation. It needs a compact surface that shares state, persistent appearance settings, better discovery and a way to revisit successful work. This is a design decision record. The verification report tracks what actually ships.
