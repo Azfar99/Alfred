@@ -5,7 +5,7 @@ Set-Location -LiteralPath $root
 $env:TEMP=$env:TMP=$env:TMPDIR=Join-Path $root 'temp'
 New-Item -Type Directory -Force -Path $env:TEMP | Out-Null
 if(!$SkipBuild){& .\build.ps1}
-$version='3.1.0'
+$version='3.1.1'
 if((Get-Item Alfred.exe).VersionInfo.FileVersion -ne "$version.0"){throw "Rebuild first"}
 $job=Join-Path $root ('build\package-'+[guid]::NewGuid().ToString('N'))
 $app=Join-Path $job 'app'
@@ -27,6 +27,17 @@ $manifest=foreach($rel in $files){
 function Write-AlfredMetadata([string]$Path,[string]$Value){
     [IO.File]::WriteAllText($Path,$Value.Replace([string][char]13,'')+[char]10)
 }
+$cleanup=Join-Path $app 'Remove-Alfred.ps1'
+Copy-Item -LiteralPath 'installer\Remove-Alfred.ps1' -Destination $cleanup
+$allowed=($files | ForEach-Object {'"'+$_+'"'}) -join ','
+$map='class Package { public static readonly string[] Core = new string[]{'+$allowed+'};public const string Cleanup="'+(Get-FileHash -LiteralPath $cleanup).Hash+'";}'
+[IO.File]::WriteAllText("$job\Package.cs",$map)
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /platform:x64 /target:winexe /optimize+ "/out:$app\Uninstall.exe" /win32icon:installer\Alfred.ico /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:Microsoft.CSharp.dll installer\Maintenance.cs "$job\Package.cs"
+if($LASTEXITCODE){throw 'Maintenance compilation failed'}
+foreach($rel in 'Uninstall.exe','Remove-Alfred.ps1'){
+    $target=Join-Path $app $rel
+    $manifest+=[ordered]@{path=$rel;size=(Get-Item -LiteralPath $target).Length;sha256=(Get-FileHash -LiteralPath $target).Hash.ToLowerInvariant()}
+}
 $json=[ordered]@{version=$version;files=$manifest}|ConvertTo-Json -Depth 5
 Write-AlfredMetadata "$app\release-manifest.json" $json
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -42,6 +53,7 @@ function Test-AlfredPackage([string]$File,[string]$Mode){
 Test-AlfredPackage "$job\$exe" '--verify-payload'
 $installed=Join-Path $job 'verification\Alfred'
 foreach($file in $manifest){if((Get-FileHash -LiteralPath (Join-Path $installed $file.path)).Hash -ne $file.sha256){throw "Unpack failed"}}
+Test-AlfredPackage "$installed\Uninstall.exe" '--self-test'
 Test-AlfredPackage "$installed\Alfred.exe" '--self-test'
 Test-AlfredPackage "$installed\Alfred.exe" '--check-speech-engine'
 Test-AlfredPackage "$installed\Alfred.exe" '--ui-check'
