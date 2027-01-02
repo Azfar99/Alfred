@@ -192,6 +192,7 @@ namespace Alfred {
             if(DateTime.UtcNow>=nextMetricsWrite){
                 nextMetricsWrite=DateTime.UtcNow.AddSeconds(1);
                 RetireModel();
+                if(panel!=null&&!panel.IsDisposed)panel.RefreshUsage();
             }
             if(pendingPower.Length>0 && DateTime.UtcNow>=powerDeadline){string action=pendingPower;pendingPower="";LaunchHidden(Path.Combine(Environment.SystemDirectory,"shutdown.exe"),(action=="restart"?"/r":"/s")+" /t 0");}
             RefreshOverlay(false);

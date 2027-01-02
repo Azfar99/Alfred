@@ -15,6 +15,11 @@ namespace Alfred {
         string url,key;
         bool disposed;
         public bool Loaded {get{lock(gate)return process!=null&&!process.HasExited;}}
+        public long SampleResident(){
+            if(!Monitor.TryEnter(gate))return -1;
+            try{return Loaded?CurrentMB:0;}catch(InvalidOperationException){return 0;}
+            finally{Monitor.Exit(gate);}
+        }
         public int Child {get{lock(gate)return process==null?0:process.Id;}}
         public long CurrentMB {get{lock(gate){if(process==null)return 0;process.Refresh();return process.WorkingSet64>>20;}}}
         public long CommittedMB {get{lock(gate){if(process==null)return 0;process.Refresh();return process.PrivateMemorySize64>>20;}}}

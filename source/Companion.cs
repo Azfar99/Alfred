@@ -25,6 +25,11 @@ namespace Alfred {
                 panel=new Studio(profile);if(Program.Diagnostic)Offscreen(panel);
                 panel.Submit=delegate(string text){Accept(text,false);};
                 panel.CaptureNote=CaptureNote;
+                panel.ModelUsage=brain.Host.SampleResident;
+                panel.ReleaseIdle=delegate{
+                    if(replyActive||active!=null)return;
+                    lastChat=DateTime.MinValue;brain.Host.Unload();
+                };
                 panel.Listen=ManualListen;
                 panel.CheckInput=CheckMicrophone;
                 panel.PreviewVoice=delegate(string line,Preferences prefs){
@@ -212,7 +217,7 @@ namespace Alfred {
                     Ui(delegate{
                         if(request!=active)return;
                         lastPeak=peak;
-                        if(ct.IsCancellationRequested||problem!=null||prefs.Model!="Local"||LocalHost.Pressure()||brain.Host.OverBudget()){
+                        if(ct.IsCancellationRequested||problem!=null||prefs.Model!="Local"||prefs.ReleaseAlways||LocalHost.Pressure()||brain.Host.OverBudget()){
                             brain.Host.Unload();lastChat=DateTime.MinValue;
                         }else lastChat=DateTime.UtcNow;
                     });

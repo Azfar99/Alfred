@@ -29,7 +29,7 @@ namespace Alfred {
 
     sealed partial class Studio:Form {
         internal static Color Mint=Color.FromArgb(237,199,133);
-        static Color Night,Ink,Tile,White,Fog,Blue;
+        internal static Color Night,Ink,Tile,White,Fog,Blue;
         readonly Profile profile;
         public Action<string> Submit,SaveVoice;
         public Action<string,Preferences> PreviewVoice;
@@ -68,7 +68,7 @@ namespace Alfred {
             catch(Exception ex){MessageBox.Show(this,ex.Message,"Alfred",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
         }
         Button ButtonAt(Control parent,string text,int x,int y,int w,Action act,bool accent=false){
-            Button b=new DeskButton{Reduced=()=>profile.P.ReduceMotion,Text=text,FlatStyle=FlatStyle.Flat,Font=FontAt(10,true),BackColor=accent?Mint:Tile,ForeColor=accent?Night:White,Cursor=Cursors.Hand,AccessibleName=text};
+            Button b=new DeskButton{Accent=accent,Reduced=()=>profile.P.ReduceMotion,Text=text,FlatStyle=FlatStyle.Flat,Font=FontAt(10,true),BackColor=accent?Mint:Tile,ForeColor=accent?Night:White,Cursor=Cursors.Hand,AccessibleName=text};
             b.FlatAppearance.BorderSize=0;b.Click+=delegate{Guard(act);};Place(parent,b,x,y,w,39);return b;
         }
         static TextBox Field(Control parent,string caption,int x,int top,int w,int max){
@@ -117,6 +117,9 @@ namespace Alfred {
                 Panel p=new Panel{BackColor=Ink,Visible=false,AutoScroll=i>0};
                 Place(workspace,p,0,96,workspace.Width,workspace.Height-96);Stretch(p,true);pages[i]=p;
             }
+            workspace.Paint+=delegate(object sender,PaintEventArgs e){
+                using(var pen=new Pen(Tile))e.Graphics.DrawLine(pen,10,86,workspace.Width-18,86);
+            };
             project.Font=FontAt(18,true);Place(workspace,project,7,0,510,46);project.AutoEllipsis=true;
             Place(workspace,meter,workspace.Width-193,14,170,32);meter.Anchor=AnchorStyles.Right|AnchorStyles.Top;
             status.ForeColor=Mint;status.AutoEllipsis=true;Place(workspace,status,9,54,workspace.Width-22,32);Stretch(status);
@@ -144,6 +147,16 @@ namespace Alfred {
             copy.Anchor=edit.Anchor=AnchorStyles.Left|AnchorStyles.Bottom;
             var compose=new Panel{BackColor=Tile};Place(p,compose,8,p.Height-124,p.Width-24,54);
             compose.Anchor=AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right;
+            compose.Paint+=delegate(object sender,PaintEventArgs e){
+                var g=e.Graphics;g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.Clear(Ink);
+                using(var path=DeskButton.Frame(new Rectangle(1,1,compose.Width-3,compose.Height-3)))
+                using(var brush=new SolidBrush(Tile))
+                using(var pen=new Pen(input.Focused?Blue:Color.FromArgb(82,Fog),input.Focused?2f:1f)){
+                    g.FillPath(brush,path);g.DrawPath(pen,path);
+                }
+            };
+            input.GotFocus+=delegate{compose.Invalidate();};input.LostFocus+=delegate{compose.Invalidate();};
             input.BackColor=Tile;input.ForeColor=White;input.Font=FontAt(12);input.BorderStyle=BorderStyle.None;
             input.MaxLength=3500;input.AccessibleName="Ask Alfred · বাংলা or English";
             var prompt=TextAt(compose,"Ask Alfred",14,6,95,40,10,Blue,true);
@@ -318,15 +331,57 @@ namespace Alfred {
                 if(!IsDisposed)foreach(string name in names)if(!voice.Items.Contains(name))voice.Items.Add(name);
             }catch(Exception){loadingVoices=false;if(!IsDisposed)status.Text="Could not list Windows voices. Try Test English.";}
         }
+        public Func<long> ModelUsage;
+        public Action ReleaseIdle;
+        Label appValue,modelValue;
+        Button release;
+        CheckBox lowRam;
+        Label Metric(Panel host,string caption,int x){
+            var card=new Panel{BackColor=Tile};
+            card.Paint+=delegate(object sender,PaintEventArgs e){
+                var g=e.Graphics;g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.Clear(Ink);
+                using(var path=DeskButton.Frame(new Rectangle(1,1,card.Width-3,card.Height-3)))
+                using(var brush=new SolidBrush(Tile))g.FillPath(brush,path);
+            };
+            Place(host,card,x,4,200,88);
+            TextAt(card,Tr(caption),14,7,172,26,10,Fog);
+            return TextAt(card,"—",12,33,178,45,17,White,true);
+        }
         void Activity(){
             var p=pages[5];
-            stats.ForeColor=Blue;stats.Text="No model request yet.";Place(p,stats,8,0,590,62);
-            TextAt(p,"Session events   /   Content stays out of this log",8,76,580,40,11,Fog);
-            ConsoleBox(p,log,122,p.Height-140,"Session activity");
+            appValue=Metric(p,"Alfred app",8);
+            modelValue=Metric(p,"Local chat",221);
+            release=ButtonAt(p,"Unload model",438,28,180,delegate{
+                if(working||ReleaseIdle==null)return;
+                ReleaseIdle();RefreshUsage();
+            });
+            lowRam=Check(p,"Unload local chat after every reply",104);
+            lowRam.Checked=profile.P.ReleaseAlways;
+            lowRam.Click+=delegate{
+                try{
+                    profile.Change(v=>v.ReleaseAlways=lowRam.Checked);
+                    if(lowRam.Checked&&!working&&ReleaseIdle!=null)ReleaseIdle();
+                    RefreshUsage();
+                }catch(Exception e){lowRam.Checked=profile.P.ReleaseAlways;Progress(e.Message);}
+            };
+            stats.ForeColor=Blue;stats.Text="First text and peak memory appear after a reply.";
+            Place(p,stats,8,148,654,58);
+            TextAt(p,"Session activity    /    Message text stays private",8,222,580,38,11,Fog);
+            ConsoleBox(p,log,265,p.Height-281,"Session activity");
+        }
+        public void RefreshUsage(){
+            if(page!=5||!Visible||WindowState==FormWindowState.Minimized||IsDisposed)return;
+            using(var app=Process.GetCurrentProcess())appValue.Text=(app.WorkingSet64>>20)+" MiB";
+            long usage=ModelUsage==null?0:ModelUsage();
+            modelValue.Text=usage==0?Tr("Unloaded"):usage<0?Tr("Loading…"):usage+" MiB";
+            modelValue.ForeColor=usage==0?Blue:Mint;
+            release.Enabled=!working&&usage>0;
+            lowRam.Enabled=!working;
         }
         public void Latency(string engine,long first,long total,long memory){
-            using(var app=Process.GetCurrentProcess())
-            stats.Text=engine+"    ·    First text "+first+" ms    ·    Total "+total+" ms\nModel process peak "+memory+" MB    ·    App "+(app.WorkingSet64>>20)+" MB";
+            stats.Text=engine+"    ·    First text "+first+" ms    ·    Total "+total+" ms\n"+
+                (memory==0?"":"Model process peak "+memory+" MiB    ·    ")+(profile.P.ReleaseAlways?"Release after reply":"Idle release in 20s / 5s hidden");
         }
         public void Reload(){
             var v=profile.P;
@@ -358,13 +413,13 @@ namespace Alfred {
                 if(i!=page&&!((DeskButton)nav[i]).Selected)continue;
                 ((DeskButton)nav[i]).Selected=i==page;nav[i].TabStop=i==page;
                 nav[i].AccessibleDescription=i==page?"Current view":"Ctrl+"+(i+1);
-                nav[i].BackColor=i==page?Tile:Night;nav[i].ForeColor=i==page?Mint:Fog;pages[i].Visible=i==page;
+                nav[i].BackColor=i==page?Tile:Night;nav[i].ForeColor=i==page?Mint:Fog;pages[i].Visible=i==page;nav[i].Invalidate();
             }
-            workspace.ResumeLayout(true);
+            workspace.ResumeLayout(true);RefreshUsage();
             project.Text=Tr(titles[page]);if(page==0)input.Focus();
         }
         public void Status(string state,string message,bool paused,int level,string lang){
-            muted=paused;mic.Text=paused?"●   Microphone off":state=="recording"?"●   Recording":"●   Microphone on";
+            bool update=muted!=paused;muted=paused;if(update&&transcript.TextLength==0)UpdateWelcome();mic.Text=paused?"●   Microphone off":state=="recording"?"●   Recording":"●   Microphone on";
             mic.ForeColor=paused?Fog:Mint;wake.Text=Tr(paused?"Enable wake":"Pause mic");
             status.Text=state=="paused"?"Ready   ·   Push to talk":state=="idle"?"Listening for   “"+(profile.P.WakePhrase.Length==0?"Hey Alfred":profile.P.WakePhrase)+"”":message;
             if(lang!=selectedLanguage){selectedLanguage=lang;language.SelectedIndex=lang=="bn"?1:lang=="en"?2:0;}
@@ -377,6 +432,7 @@ namespace Alfred {
             NoteWorking(value);welcome.Enabled=!value;working=value;send.Enabled=input.Enabled=!working;interrupt.Enabled=working;
             for(int i=1;i<=4;i++)pages[i].Enabled=!working;
             wake.Enabled=!working||!muted;
+            RefreshUsage();
             if(!working&&page==0&&Visible)input.Focus();
         }
         public void Entry(string name,string value){
@@ -411,6 +467,7 @@ namespace Alfred {
         public static void Test(){
             using(var app=new Studio(new Profile(Program.Temp))){
                 app.Location=new Point(-4000,-4000);app.StartPosition=FormStartPosition.Manual;app.ShowInTaskbar=false;
+                if(!app.MatchesPage(4,"mic")||!app.MatchesPage(5,"RAM")||!app.MatchesPage(7,"ভাষা")||app.MatchesPage(5,"no matches here"))throw new Exception("Search aliases");
                 app.Show();Application.DoEvents();app.Status("paused","",true,0,"bn");
                 string got="";app.Submit=s=>got=s;app.input.Text="বাংলা";app.send.PerformClick();
                 if(!app.welcome.Visible||app.headline.Text.Length==0||got!="বাংলা")throw new Exception("Input failed");
@@ -430,6 +487,16 @@ namespace Alfred {
                 }
                 Array.Sort(times);
                 File.WriteAllText(Path.Combine(Program.Root,"build","switches.txt"),"PASS 180 view changes. p50_ms="+times[89]+" p95_ms="+times[170]+" max_ms="+times[179]);
+                app.View(5);
+                int released=0;
+                app.ModelUsage=delegate{return 725L;};
+                app.ReleaseIdle=delegate{released++;};
+                app.RefreshUsage();
+                if(app.modelValue.Text!="725 MiB"||!app.release.Enabled)throw new Exception("Memory meter");
+                app.Working(true);app.release.PerformClick();
+                if(released!=0||app.release.Enabled)throw new Exception("Active worker could be unloaded");
+                app.Working(false);app.release.PerformClick();
+                if(released!=1)throw new Exception("Release action");
                 app.View(0);app.Theme(true);
                 if(app.BackColor!=light[0])throw new Exception("Daylight");
                 using(var preview=new Bitmap(app.Width,app.Height)){
