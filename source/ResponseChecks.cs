@@ -63,8 +63,8 @@ namespace Alfred {
                     Require(proc.WaitForExit(4000)&&!b.Host.Loaded,"Worker remained after release");
                 }
                 log("PASS single worker, 40 local turns, bounded history and release");
-                string resumed=b.Answer(p,turns.ToArray(),"","Answer with one word. What colour is grass?",delegate{},delegate{},ct.Token);
-                Require(resumed.Length>0&&b.Host.Loaded,"Could not restart worker");
+                string resumed=b.Answer(p,turns.ToArray(),"Project KITE meets at noon. The secret test label is APRICOT.","Return the single uppercase test label from the saved context.",delegate{},delegate{},ct.Token);
+                Require(resumed.ToUpperInvariant().Contains("APRICOT")&&b.Host.Loaded,"Could not recover saved context after restart");
                 log("PASS model reload first_ms="+b.FirstMs);
                 using(var stop=new CancellationTokenSource()){
                     stop.Cancel();

@@ -64,7 +64,12 @@ namespace Alfred {
         double Product(){double v=Atom();while(true){if(Take('*'))v*=Atom();else if(Take('/')){double n=Atom();if(n==0)throw new Exception("শূন্য দিয়ে ভাগ করা যায় না");v/=n;}else return v;}}
         double Atom(){Spaces();if(Take('+'))return Atom();if(Take('-'))return -Atom();double n;if(Take('(')){n=Sum();if(!Take(')'))throw new Exception("হিসাবের বন্ধনী মিলছে না");}else{Spaces();int begin=at;while(at<text.Length&&(Char.IsDigit(text[at])||text[at]=='.'))at++;if(begin==at||!Double.TryParse(text.Substring(begin,at-begin),System.Globalization.NumberStyles.AllowDecimalPoint,System.Globalization.CultureInfo.InvariantCulture,out n))throw new Exception("সংখ্যা ও যোগ/বিয়োগ/গুণ/ভাগ দিয়ে হিসাব বলো");}if(Take('%'))n/=100;return n;}
         public static double Evaluate(string raw){
-            string s=raw;for(int n=0;n<10;n++)s=s.Replace((char)('০'+n),(char)('0'+n));s=s.Replace("যোগ","+").Replace("বিয়োগ","-").Replace("বিয়োগ","-").Replace("গুণ","*").Replace("গুন","*").Replace("ভাগ","/").Replace("শতাংশ","%");
+            string s=raw.Trim().TrimEnd('?', '!', '।', '.').ToLowerInvariant();
+            s=System.Text.RegularExpressions.Regex.Replace(s,@"\b(?:multiplied by|times)\b|×","*");
+            s=System.Text.RegularExpressions.Regex.Replace(s,@"\bdivided by\b|÷","/");
+            s=System.Text.RegularExpressions.Regex.Replace(s,@"\bplus\b","+");
+            s=System.Text.RegularExpressions.Regex.Replace(s,@"\bminus\b","-");
+            for(int n=0;n<10;n++)s=s.Replace((char)('০'+n),(char)('0'+n));s=s.Replace("যোগ","+").Replace("বিয়োগ","-").Replace("বিয়োগ","-").Replace("গুণ","*").Replace("গুন","*").Replace("ভাগ","/").Replace("শতাংশ","%");
             if(s.Length>300)throw new Exception("হিসাবটি একটু ছোট করে বলো");SmallCalculation p=new SmallCalculation(s);double value=p.Sum();p.Spaces();if(p.at!=s.Length||Double.IsNaN(value)||Double.IsInfinity(value))throw new Exception("হিসাবটি বুঝিনি");return value;
         }
         public static string SelfTest(){if(Evaluate("১২৫ গুণ ৮")!=1000||Evaluate("(2+3)*4")!=20||Evaluate("200*10%")!=20)throw new Exception("Calculation failed");bool blocked=false;try{Evaluate("1/0");}catch{blocked=true;}if(!blocked)throw new Exception("Division by zero accepted");return "PASS arithmetic precedence, Bengali digits, percent and zero-division"+Environment.NewLine;}

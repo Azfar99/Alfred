@@ -31,7 +31,17 @@ namespace Alfred {
             File.AppendAllText(NotesFile,"["+DateTime.Now.ToString("yyyy-MM-dd HH:mm")+"] "+text.Trim()+Environment.NewLine,Encoding.UTF8);
         }
         public static double DurationSeconds(string text){
-            string s=text;
+            string s=text.ToLowerInvariant();
+            if(Regex.IsMatch(s,@"-\s*\d|\b(?:negative|minus)\b"))return 0;
+            // Resolve compound English durations before interpreting the units.
+            string[] numerals={"zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve","thirteen","fourteen","fifteen","sixteen","seventeen","eighteen","nineteen"};
+            string[] tens={"","","twenty","thirty","forty","fifty"};
+            s=Regex.Replace(s,@"\b(?:twenty|thirty|forty|fifty)(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?\b",delegate(Match match){
+                string[] words=match.Value.Split(' ','-');
+                return (10*Array.IndexOf(tens,words[0])+(words.Length==1?0:Array.IndexOf(numerals,words[1]))).ToString(CultureInfo.InvariantCulture);
+            });
+            s=Regex.Replace(s,@"\b("+String.Join("|",numerals)+@")\b",m=>Array.IndexOf(numerals,m.Value).ToString(CultureInfo.InvariantCulture));
+            s=Regex.Replace(s,@"(?<=\d)-(?=minutes?|seconds?|hours?)"," ");
             for(int i=0;i<10;i++)s=s.Replace((char)('০'+i),(char)('0'+i));
             if(s.Contains("আধা ঘণ্টা")||s.Contains("আধা ঘন্টা"))return 1800;
             Dictionary<string,double> numbers=new Dictionary<string,double>{

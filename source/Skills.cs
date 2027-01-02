@@ -56,6 +56,8 @@ namespace Alfred {
             return !new[]{"time","date","memory-info","disk-info","calculate","timer-remaining","help","input-help","unknown","pause","cancel-power","dictation-stop","dictation-edit-unknown","shutdown","restart"}.Contains(kind);
         }
         public static bool Dialogue(string text){
+            if(Commands.Arithmetic(text))return false;
+            if(Regex.IsMatch(text.Trim(),@"^(?:how (?:much time|long) (?:is )?left (?:on|for) (?:my |the )?timer|how much (?:free ram|disk space))",RegexOptions.IgnoreCase))return false;
             return Regex.IsMatch(text.Trim(),@"^(?:ask |explain |why |how |what (?:is|are) (?!the time|the date)|tell me about |describe |write (?:a |an )|কেন |কীভাবে |কিভাবে |বুঝিয়ে বলো |প্রশ্ন[: ])",RegexOptions.IgnoreCase);
         }
     }

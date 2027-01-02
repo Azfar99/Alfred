@@ -17,17 +17,22 @@ namespace Alfred {
             foreach(string w in words) if(s.Contains(w)) return true;
             return false;
         }
+        public static bool Arithmetic(string text){
+            return Regex.IsMatch((text??"").Trim(),@"\A(?:what(?: is|'s)\s+)?[\d(][\d.,()\s%]*(?:[+*/×÷-]|\b(?:plus|minus|times|divided by|multiplied by)\b|যোগ|বিয়োগ|বিয়োগ|গুণ|গুন|ভাগ)\s*[\d(][\d\s.,()%?!।]*\z",RegexOptions.IgnoreCase);
+        }
         public static Intent Parse(string raw) {
             string s=Normalize(raw);
             if(s.Length==0) return new Intent("unknown", "", "কথা বুঝতে পারিনি—আবার বলো।");
+            if(Arithmetic(raw))return new Intent("calculate",Regex.Replace(raw.Trim(),@"^what(?: is|'s)\s+","",RegexOptions.IgnoreCase),"হিসাবের ফল");
             Match note=Regex.Match((raw??"").Trim(),@"^(?:একটা\s+)?(?:নোট\s*(?:লিখে রাখো|করে রাখো|লিখো|রাখো)|লিখে রাখো|take a note|note that)\s*[:,-]?\s+(.+)$",RegexOptions.IgnoreCase);
             if(note.Success&&Normalize(note.Groups[1].Value)!="না")return new Intent("note-save",note.Groups[1].Value,"নোট সেভ করেছি");
             Intent voiceAction=VoiceActions.Parse(raw);if(voiceAction!=null)return voiceAction;
             bool negative=Regex.IsMatch(s,@"(^|[^\p{L}\p{M}\p{N}])(না|নয়|নাই|don't|do not)(?=$|[^\p{L}\p{M}\p{N}])") || Has(s,"করো না","করবে না","don't");
             if(Has(s,"shutdown cancel","cancel shutdown","cancel restart","বন্ধ বাতিল","শাটডাউন বাতিল","রিস্টার্ট বাতিল")) return new Intent("cancel-power","","পিসি বন্ধ/রিস্টার্ট বাতিল");
+            if(Regex.IsMatch(s,@"\b(?:cancel|stop|clear)\s+(?:all\s+)?(?:my\s+|the\s+)?timers?\b")&&!negative)return new Intent("timer-cancel","","সব টাইমার বাতিল");
             if(Has(s,"টাইমার বাতিল","টাইমার বন্ধ","cancel timer","cancel all timers"))return negative?new Intent("unknown","","টাইমার বাতিল করিনি"):new Intent("timer-cancel","","সব টাইমার বাতিল");
             if(Has(s,"টাইমার","timer")&&!Regex.IsMatch(s,@"(^|\s)(না|don't|do not)(\s|$)")){
-                if(Has(s,"বাকি","remaining","কত সময়","কতক্ষণ"))return new Intent("timer-remaining","","টাইমারের বাকি সময়");
+                if(Has(s,"বাকি","remaining","time left","time is left","how long","কত সময়","কতক্ষণ"))return new Intent("timer-remaining","","টাইমারের বাকি সময়");
                 double seconds=Helpers.DurationSeconds(s);if(seconds>0)return new Intent("timer",seconds.ToString(System.Globalization.CultureInfo.InvariantCulture),"টাইমার চালু করেছি");
                 return new Intent("unknown","","বলতে পারো: পাঁচ মিনিটের টাইমার দাও");
             }
@@ -53,7 +58,7 @@ namespace Alfred {
             if(Has(s,"গান চালাও","মিডিয়া চালাও","resume music","play music"))return new Intent("media-play","","মিডিয়া চালানো হচ্ছে");
             if(Has(s,"কত র‍্যাম","র‍্যাম কত","র্যাম কত","ram free","free ram","মেমোরি কত"))return new Intent("memory-info","","র‍্যামের তথ্য");
             if(Has(s,"কত জায়গা","ফাঁকা জায়গা","ফাঁকা জায়গা","disk space","free space"))return new Intent("disk-info","","F: ড্রাইভের ফাঁকা জায়গা");
-            if(Has(s,"তারিখ কত","কত তারিখ","আজকের তারিখ","today's date","what date"))return new Intent("date","",DateTime.Now.ToString("dd MMMM yyyy"));
+            if(Has(s,"তারিখ কত","কত তারিখ","আজকের তারিখ","today's date","what date","date today","what is the date"))return new Intent("date","",DateTime.Now.ToString("dd MMMM yyyy"));
             if(Has(s,"মিনিমাইজ","minimize"))return new Intent("minimize","","সামনের উইন্ডো মিনিমাইজ করা হচ্ছে");
             if(Has(s,"উইন্ডোজ সেটিংস","সেটিংস খোলো","open settings"))return new Intent("settings","","উইন্ডোজ সেটিংস খোলা হচ্ছে");
             string[][] appNames={
@@ -77,7 +82,7 @@ namespace Alfred {
                 if(Has(s,"কমা","কমান","কম কর","কমিয়ে","কমিয়ে","down","lower","decrease")) return new Intent("volume-down","","ভলিউম কমানো হচ্ছে");
                 if(Has(s,"বাড়া","বাড়াও","বাড়াও","বাড়িয়ে","বাড়িয়ে","বেশি","up","increase")) return new Intent("volume-up","","ভলিউম বাড়ানো হচ্ছে");
             }
-            if(Has(s,"কটা বাজে","কয়টা বাজে","কয়টা বাজে","কয়টা বাজে","সময় বল","সময় বল","what time","time now","সময় কত","সময় কত","কটা বেজেছে")) return new Intent("time","",DateTime.Now.ToString("h:mm tt"));
+            if(Has(s,"কটা বাজে","কয়টা বাজে","কয়টা বাজে","কয়টা বাজে","সময় বল","সময় বল","what time","time now","what is the time","what's the time","tell me the time","সময় কত","সময় কত","কটা বেজেছে")) return new Intent("time","",DateTime.Now.ToString("h:mm tt"));
             if(Has(s,"হেল্প","সাহায্য","কি করতে পারো","কী করতে পারো","help","commands")) return new Intent("help","","কমান্ডের তালিকা");
             string spaced=s.Replace("ডট", ".").Replace(" dot ",".");
             spaced=Regex.Replace(spaced,@"\s*\.\s*", ".");

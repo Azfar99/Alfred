@@ -10,6 +10,12 @@ The builds ran on a 16 GB Windows host with a Ryzen 7 5700X and RTX 3060. Result
 - Two Windows synthetic voices, 30 greeting, command and negative fixtures, including four wake-to-decoder command paths. All matched. These tests do not establish live speaker accuracy or guarantee that a physical headset was audible.
 - Journal, trust and backend proof suites passed 48, 44 and 29 checks. The desktop test covers local completion, history, cancellation and actual process release. The UI check visits nine views and repeats 180 transitions, including guarded manual release and bilingual search. Offscreen timing excludes display latency.
 
+## Final regression and remaining limits
+
+A later run exercised bilingual time and date, Windows memory and disk readings, five calculations, saving and reopening a note, timer persistence, cancellation and simulated expiry, project memory, command negation, literal dictation, saved search, recovery and actual idle shutdown. The tests used isolated data. Real messages, power changes and destructive actions were not executed.
+
+The final development binary processed 40 turns with a measured peak of 925 MiB, 5,391 MiB private commit at turn 40, a warm median of 286 ms and a warm p95 of 370 ms. After unloading, it answered using a saved context fixture. Another run with the selected settings peaked at 1,196 MiB. Cold starts on the local hard disk ranged from approximately 2 seconds to 26.4 seconds. Short commands avoid this load. The default Windows microphone delivered samples but the initial quiet test measured zero on the coarse level meter. Check mic and the speaker picker provide a live hardware check. Physical audibility, spontaneous speech and multi-hour stress remain unverified.
+
 ## Reproduction
 
 Build with build.ps1. Run Alfred.exe with --wake-check for synthetic wake samples, --memory-check for 40 local questions and a restart, --ui-check for layout and navigation, or --desktop-check for the desktop workflow. The full test set assumes local weights, installed English Windows voices and the Bengali packs. Only --mic-level-check opens the default input briefly to read counters. Only --output-check plays the short test signals. Neither runs on app startup. Keep build reports and generated audio out of Git.

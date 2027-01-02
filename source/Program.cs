@@ -157,6 +157,15 @@ namespace Alfred {
             try{foreach(string line in File.ReadAllLines(Path.Combine(Program.Data,"timers.txt"))){long ticks;if(Int64.TryParse(line,out ticks)&&ticks>=DateTime.MinValue.Ticks&&ticks<=DateTime.MaxValue.Ticks&&timers.Count<8)timers.Add(new DateTime(ticks,DateTimeKind.Utc));}}catch{}
         }
         void SaveTimers(){List<string> lines=new List<string>();foreach(DateTime due in timers)lines.Add(due.Ticks.ToString(CultureInfo.InvariantCulture));File.WriteAllLines(Path.Combine(Program.Data,"timers.txt"),lines.ToArray());}
+        bool TakeDueTimers(DateTime now){return timers.RemoveAll(t=>t<=now)>0;}
+        void UpdateTimer(Intent i){
+            if(i.Kind=="timer-cancel")timers.Clear();
+            else{
+                if(timers.Count>=8)throw new Exception("একসঙ্গে সর্বোচ্চ আটটি টাইমার রাখা যায়");
+                timers.Add(DateTime.UtcNow.AddSeconds(Double.Parse(i.Value,CultureInfo.InvariantCulture)));
+            }
+            SaveTimers();
+        }
         void SaveMicrophone(){try{File.WriteAllText(Path.Combine(Program.Data,"microphone-paused.ini"),paused?"true":"false",Encoding.UTF8);}catch(IOException){Feed("Voice","Microphone preference could not be saved.");}}
         void RefreshOverlay(bool force){
             if(!IsHandleCreated||closing||(!force&&DateTime.UtcNow<overlayCheck))return;
@@ -185,7 +194,7 @@ namespace Alfred {
             if(Program.PanelEvent.WaitOne(0))ShowPanel();
             if(Program.ListenEvent.WaitOne(0))ManualListen();
             if(Program.PreviewEvent.WaitOne(0)){previewUntil=DateTime.UtcNow.AddSeconds(8);RefreshOverlay(true);Render();}
-            bool timerDone=false;for(int n=timers.Count-1;n>=0;n--)if(DateTime.UtcNow>=timers[n]){timers.RemoveAt(n);timerDone=true;}
+            bool timerDone=TakeDueTimers(DateTime.UtcNow);
             if(timerDone){SaveTimers();Helpers.Notice("টাইমার শেষ হয়েছে।");WriteStatus();}
             var device=noteDevice;audioLevel=device!=null?device.Level:speechInput!=null?speechInput.Level:0;
             if(panel!=null&&!panel.IsDisposed)panel.Level(VoiceOutput.OutputLevel>0?VoiceOutput.OutputLevel:audioLevel);
@@ -441,8 +450,7 @@ namespace Alfred {
                     case "note-save":Helpers.SaveNote(i.Value);break;
                     case "clipboard-note":string copied=Clipboard.GetText();if(String.IsNullOrWhiteSpace(copied))throw new Exception("ক্লিপবোর্ডে লেখা নেই");Helpers.SaveNote(copied.Length>100000?copied.Substring(0,100000):copied);break;
                     case "notes-open":Directory.CreateDirectory(Path.GetDirectoryName(Helpers.NotesFile));if(!File.Exists(Helpers.NotesFile))File.WriteAllText(Helpers.NotesFile,"",Encoding.UTF8);Launch(Path.Combine(Environment.SystemDirectory,"notepad.exe"),"\""+Helpers.NotesFile+"\"");break;
-                    case "timer":if(timers.Count>=8)throw new Exception("একসঙ্গে সর্বোচ্চ আটটি টাইমার রাখা যায়");timers.Add(DateTime.UtcNow.AddSeconds(Double.Parse(i.Value,CultureInfo.InvariantCulture)));SaveTimers();break;
-                    case "timer-cancel":timers.Clear();SaveTimers();break;
+                    case "timer":case "timer-cancel":UpdateTimer(i);break;
                     case "timer-remaining":if(timers.Count==0)i.Label="এখন কোনো টাইমার চলছে না";else{DateTime first=timers[0];foreach(DateTime due in timers)if(due<first)first=due;TimeSpan left=first-DateTime.UtcNow;i.Label="পরের টাইমারে বাকি: "+Math.Max(0,(int)left.TotalMinutes)+" মিনিট "+Math.Max(0,left.Seconds)+" সেকেন্ড";}Helpers.Notice(i.Label);break;
                     case "media-play":Native.SendMessage(Handle,0x319,Handle,new IntPtr(46<<16));break;
                     case "media-pause":Native.SendMessage(Handle,0x319,Handle,new IntPtr(47<<16));break;
@@ -510,8 +518,11 @@ namespace Alfred {
         }
         void SpeakResponse(Intent intent,bool good){
             string line=ButlerLine(intent,good);
-            if(good&&intent.Kind=="calculate")line=intent.Label;
-            if(good&&(speechLanguage=="bn"||(speechLanguage=="auto"&&HasBengali(lastHeard)))&&BanglaSpeech.Available&&!String.IsNullOrWhiteSpace(intent.Label))line=intent.Label;
+            if(good&&intent.Kind=="calculate")line="The answer is "+intent.Label.Substring(intent.Label.IndexOf(' ')+1)+".";
+            if(good&&(speechLanguage=="bn"||(speechLanguage=="auto"&&HasBengali(lastHeard)))&&BanglaSpeech.Available&&!String.IsNullOrWhiteSpace(intent.Label)){
+                line=intent.Kind=="time"?"এখন সময় "+DateTime.Now.ToString("HH:mm",CultureInfo.InvariantCulture)+"।":
+                    intent.Kind=="date"?"আজকের তারিখ "+intent.Label+"।":intent.Label;
+            }
             SpeakLine(line);
         }
         void Flash(string text,bool good){Feed(good?"Done":"Status",text);lastResult=text;flashUntil=DateTime.UtcNow.AddSeconds(2);SetState(good?"success":"notice",text);}

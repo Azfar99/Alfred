@@ -37,6 +37,7 @@ namespace Alfred {
                 profile.P.Speak=false;profile.P.HideOrb=true;paused=true;
                 ApplyDesktop();ShowPanel();panel.ValidateLabels();
                 if(speechInput!=null||!paused)throw new Exception("Unexpected mic startup");
+                DailyTasks(test);
                 var lookup=Stopwatch.StartNew();
                 await panel.VerifySearch();test("PASS saved search rapid replacement, bilingual result and view cancellation. fixture_ms="+lookup.ElapsedMilliseconds);
                 long lookupTime=lookup.ElapsedMilliseconds;
@@ -95,6 +96,44 @@ namespace Alfred {
                 test("PASS desktop flow");
             }catch(Exception ex){Environment.ExitCode=1;test(ex.ToString());}
             finally{Close();}
+        }
+        void DailyTasks(Action<string> log){
+            if(!Program.Diagnostic||!Program.Data.StartsWith(Path.Combine(Program.Root,"build","journey-"),StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Fixtures require isolated app data");
+            Action<bool,string> check=delegate(bool ok,string name){if(!ok)throw new Exception(name);log("PASS "+name);};
+            foreach(string[] item in new[]{
+                new[]{"এখন কয়টা বাজে","time"},new[]{"What is the time?","time"},new[]{"What is the date?","date"},
+                new[]{"আজকের তারিখ বলো","date"},new[]{"How much free RAM is there?","memory-info"},
+                new[]{"How much disk space is available?","disk-info"},new[]{"How much time is left on my timer?","timer-remaining"}
+            })check(!Policy.Dialogue(item[0])&&Commands.Parse(item[0]).Kind==item[1],"local route "+item[1]);
+            check(Helpers.MemoryInfo().Contains("GB")&&Helpers.DiskInfo().Contains("GB"),"live RAM and free storage");
+            foreach(string[] pair in new[]{
+                new[]{"হিসাব করো ১২৫ গুণ ৮","1000"},new[]{"Calculate 1000 minus 125.","875"},
+                new[]{"What is 15 plus 27?","42"},new[]{"Calculate 10% * 1500","150"},new[]{"১২ গুণ ৩","36"}
+            }){
+                var calc=Commands.Parse(pair[0]);
+                check(!Policy.Dialogue(pair[0])&&calc.Kind=="calculate"&&
+                    SmallCalculation.Evaluate(calc.Value).ToString(System.Globalization.CultureInfo.InvariantCulture)==pair[1],"calculation "+pair[1]);
+            }
+            var note=Commands.Parse("নোট লিখে রাখো কাল দুধ কিনতে হবে");
+            check(note.Kind=="note-save"&&Policy.Review(note.Kind),"note permission");
+            Helpers.SaveNote(note.Value);
+            check(File.ReadAllText(Helpers.NotesFile).Contains("কাল দুধ কিনতে হবে"),"isolated note write and read");
+            var timer=Commands.Parse("set a twenty-five minute timer");
+            check(timer.Kind=="timer"&&timer.Value=="1500"&&Policy.Review(timer.Kind),"spoken 25 minute timer");
+            UpdateTimer(timer);UpdateTimer(Commands.Parse("এক মিনিটের টাইমার দাও"));
+            string file=Path.Combine(Program.Data,"timers.txt");
+            check(timers.Count==2&&File.ReadAllLines(file).Length==2,"two persisted timers");
+            check(!TakeDueTimers(DateTime.UtcNow)&&TakeDueTimers(DateTime.UtcNow.AddSeconds(70))&&timers.Count==1,"simulated deadline expires only the shorter timer");
+            var cancel=Commands.Parse("Cancel my timer.");
+            check(cancel.Kind=="timer-cancel"&&Policy.Review(cancel.Kind),"cancel authorization");
+            UpdateTimer(cancel);check(timers.Count==0&&File.ReadAllLines(file).Length==0,"timer cancellation persists");
+            check(Commands.Parse("set a timer for -5 minutes").Kind=="unknown"&&Commands.Parse("do not cancel my timer").Kind=="unknown","reject negative timers");
+            check(Commands.Parse("কম্পিউটার বন্ধ করো না").Kind=="unknown"&&Policy.Review("draft-send")&&Policy.Review("website"),"negative command and external action gates");
+            check(VoiceActions.ParseDictation("Please open Notepad and send it.").Kind=="draft-dictate","dictation is literal");
+            profile.Remember("Project KITE meeting at noon");
+            check(new Profile(Program.Data).Relevant("KITE").Contains("noon"),"memory survives reopen");
+            check(!brain.Host.Loaded,"all routine tasks without chat model");
         }
         async Task WaitForReply(){
             var sw=Stopwatch.StartNew();
