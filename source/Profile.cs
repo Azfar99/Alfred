@@ -18,8 +18,8 @@ namespace Alfred {
         public int OrbSize=116,Opacity=94;
         public bool Daylight=false,Compact=false;
         public bool HideOrb=false,Pin=false,ReduceMotion=false,Snap=true,ExitOnClose=false,Bengali=false,FirstRun=true;
-        public bool Speak=true, UseMemory=true, Wake=false, Follow=false, Mcp=false;
-        public string Project="Personal", Style="Concise", Model="Local", Voice="", WakePhrase="";
+        public bool Deep=true, Speak=true, UseMemory=true, Wake=false, Follow=false, Mcp=false;
+        public string Project="Personal", Style="Concise", Model="Local", Voice="", Output="", WakePhrase="";
         public string Vocabulary="";
         public string CloudKey="", CloudModel="gpt-4.1-mini", OllamaModel="qwen3:4b";
         public List<Fact> Facts=new List<Fact>();
