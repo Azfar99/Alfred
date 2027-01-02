@@ -70,8 +70,7 @@ namespace AlfredSetup {
                 key.SetValue("InstallLocation",Root);
                 key.SetValue("InstallDate",DateTime.Today.ToString("yyyyMMdd"));
                 key.SetValue("EstimatedSize",(int)(size/1024));
-                var shell=Path.Combine(Environment.SystemDirectory,@"WindowsPowerShell\v1.0\powershell.exe");
-                key.SetValue("UninstallString","\""+shell+"\" -NoProfile -File \""+Path.Combine(Root,"Remove-Alfred.ps1")+"\"");
+                key.SetValue("UninstallString","\""+Path.Combine(Root,"Uninstall.exe")+"\"");
                 key.SetValue("NoRepair",1);key.SetValue("NoModify",1);
                 key.SetValue("URLInfoAbout","https://github.com/Azfar99/Alfred");
             }
@@ -153,8 +152,7 @@ namespace AlfredSetup {
             bool test=args.Length==1&&args[0]=="--self-test";
             try{
                 Check(Root.Length>3&&!Root.StartsWith(@"\\"),"Use a local application folder.");
-                string final=Child(Root,"Remove-Alfred.ps1");
-                Check(Same(Hash(final),Package.Cleanup),"Missing or modified removal helper. Reinstall the original package.");
+                Check(File.Exists(Child(Root,"Uninstall.exe")),"Missing uninstaller.");
                 if(test){SelfTest();return 0;}
                 if(args.Length==1&&args[0]=="--register"){Register();return 0;}
                 if(args.Length!=0)return 2;
@@ -170,8 +168,8 @@ namespace AlfredSetup {
                 Shortcut(false);
                 if(Registered())Registry.CurrentUser.DeleteSubKey(Key,false);
                 MessageBox.Show("Alfred has been uninstalled.\n"+(packages?"Downloaded packages removed.":"Downloaded packages kept.")+
-                    "\n"+(data?"Personal data removed.":"Personal data kept.")+"\nExternal backups and other files are unchanged.","Alfred");
-                return 42; // Allow the Control Panel wrapper to remove the two maintenance files.
+                    "\n"+(data?"Personal data removed.":"Personal data kept.")+"\nExternal backups and other files are unchanged.\nAfter closing, you can delete the remaining helper:\n"+Path.Combine(Root,"Uninstall.exe")+"","Alfred");
+                return 0;
             }catch(Exception e){
                 if(test)File.WriteAllText(Path.Combine(Root,"maintenance-test.txt"),e.ToString());
                 else MessageBox.Show(e.Message,"Alfred maintenance",MessageBoxButtons.OK,MessageBoxIcon.Warning);

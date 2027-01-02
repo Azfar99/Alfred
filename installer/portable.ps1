@@ -27,14 +27,12 @@ $manifest=foreach($rel in $files){
 function Write-AlfredMetadata([string]$Path,[string]$Value){
     [IO.File]::WriteAllText($Path,$Value.Replace([string][char]13,'')+[char]10)
 }
-$cleanup=Join-Path $app 'Remove-Alfred.ps1'
-Copy-Item -LiteralPath 'installer\Remove-Alfred.ps1' -Destination $cleanup
 $allowed=($files | ForEach-Object {'"'+$_+'"'}) -join ','
-$map='class Package { public static readonly string[] Core = new string[]{'+$allowed+'};public const string Cleanup="'+(Get-FileHash -LiteralPath $cleanup).Hash+'";}'
+$map='class Package { public static readonly string[] Core = new string[]{'+$allowed+'};}'
 [IO.File]::WriteAllText("$job\Package.cs",$map)
 & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /platform:x64 /target:winexe /optimize+ "/out:$app\Uninstall.exe" /win32icon:installer\Alfred.ico /r:System.dll /r:System.Core.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:Microsoft.CSharp.dll installer\Maintenance.cs "$job\Package.cs"
 if($LASTEXITCODE){throw 'Maintenance compilation failed'}
-foreach($rel in 'Uninstall.exe','Remove-Alfred.ps1'){
+foreach($rel in 'Uninstall.exe'){
     $target=Join-Path $app $rel
     $manifest+=[ordered]@{path=$rel;size=(Get-Item -LiteralPath $target).Length;sha256=(Get-FileHash -LiteralPath $target).Hash.ToLowerInvariant()}
 }
