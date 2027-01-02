@@ -16,9 +16,15 @@ A later run exercised bilingual time and date, Windows memory and disk readings,
 
 The final development binary processed 40 turns with a measured peak of 925 MiB, 5,391 MiB private commit at turn 40, a warm median of 286 ms and a warm p95 of 370 ms. After unloading, it answered using a saved context fixture. Another run with the selected settings peaked at 1,196 MiB. Cold starts on the local hard disk ranged from approximately 2 seconds to 26.4 seconds. Short commands avoid this load. The default Windows microphone delivered samples but the initial quiet test measured zero on the coarse level meter. Check mic and the speaker picker provide a live hardware check. Physical audibility, spontaneous speech and multi-hour stress remain unverified.
 
+## Daily scenarios
+
+The revised local prompt passed two short letters and two questions in English and Bengali. The check requires the requested names and time references. It does not grade the writing. Check any invented details or placeholders before using drafts. The editor proof launched a second Windows process, changed a dedicated text field, verified undo and rejected a conflicting manual edit. This used a test adapter, without global keystrokes or delivery to any messaging account.
+
+A synthetic English question and two Bengali questions produced the intended topics, correct capital cities and non-silent reply audio. End of input to rendered WAV took 3.27, 3.99 and 2.91 seconds respectively. An earlier randomized Bengali synthesis misrecognized a keyword. The reproducible tests use a fixed Piper voice with random variation disabled. These samples do not predict headset performance. The subsequent 40-turn run peaked at 906 MiB with 5,282 MiB of private commit. First text on a warm model took 300 ms median and 362 ms p95.
+
 ## Reproduction
 
-Build with build.ps1. Run Alfred.exe with --wake-check for synthetic wake samples, --memory-check for 40 local questions and a restart, --ui-check for layout and navigation, or --desktop-check for the desktop workflow. The full test set assumes local weights, installed English Windows voices and the Bengali packs. Only --mic-level-check opens the default input briefly to read counters. Only --output-check plays the short test signals. Neither runs on app startup. Keep build reports and generated audio out of Git.
+Build with build.ps1. Use --conversation-check for the synthetic question-to-audio path, --everyday-check for routing, folder lookup, drafts and answers, and --public-check for fixed network queries to example.com, Bing and Google News. Run tests/journal.ps1 -Suite Editor for the isolated Windows editor. Run Alfred.exe with --wake-check for synthetic wake samples, --memory-check for 40 local questions and a restart, --ui-check for layout and navigation, or --desktop-check for the desktop workflow. The full test set assumes local weights, installed English Windows voices and the Bengali packs. Only --mic-level-check opens the default input briefly to read counters. Only --output-check plays the short test signals. Neither runs on app startup. Keep build reports and generated audio out of Git.
 
 ## 3.1.0 historical baseline
 
