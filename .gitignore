@@ -28,3 +28,4 @@
 *.key
 *.pfx
 /engine/voice/
+/cache/

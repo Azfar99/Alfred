@@ -29,6 +29,12 @@ namespace Alfred {
             Directory.CreateDirectory(Data);Directory.CreateDirectory(Temp);
             Environment.SetEnvironmentVariable("TEMP",Temp);Environment.SetEnvironmentVariable("TMP",Temp);
             Environment.CurrentDirectory=Root;
+            string cache=Path.Combine(Root,"cache");
+            foreach(var pair in new[]{"CUDA_CACHE_PATH=GPU","XDG_CACHE_HOME=Tools","__GL_SHADER_DISK_CACHE_PATH=GLCache"}){
+                string[] parts=pair.Split('=');
+                string dir=Path.Combine(cache,parts[1]);Directory.CreateDirectory(dir);
+                Environment.SetEnvironmentVariable(parts[0],dir);
+            }
             if(args.Length==1&&(args[0]=="--conversation-check"||args[0]=="--everyday-check"||args[0]=="--public-check"||args[0]=="--memory-check"||args[0]=="--wake-check"||args[0]=="--output-check"||args[0]=="--mic-level-check")){
                 ResponseChecks.Run(args[0]);return;
             }
@@ -191,7 +197,7 @@ namespace Alfred {
         void OnUp(object sender,MouseEventArgs e){bool click=down&&!dragged;down=false;Capture=false;if(dragged)SnapOrb();if(click)ShowQuick();else if(e.Button==MouseButtons.Right)ShowOptions();}
         void OnTick(object sender,EventArgs e){
             if(Program.QuitEvent.WaitOne(0)){Close();return;}
-            if(Program.PanelEvent.WaitOne(0))ShowPanel();
+            if(Program.PanelEvent.WaitOne(0)){ShowPanel();panel.OpenView(0);}
             if(Program.ListenEvent.WaitOne(0))ManualListen();
             if(Program.PreviewEvent.WaitOne(0)){previewUntil=DateTime.UtcNow.AddSeconds(8);RefreshOverlay(true);Render();}
             bool timerDone=TakeDueTimers(DateTime.UtcNow);

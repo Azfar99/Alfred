@@ -103,6 +103,10 @@ namespace Alfred {
                 surfaceGraphics.ScaleTransform(diameter/32f,diameter/32f);ClientSize=new Size(diameter,diameter);
                 using(var path=new GraphicsPath()){path.AddEllipse(0,0,diameter,diameter);Region=new Region(path);}
                 Location=Clamp(Location);
+                if(!System.IO.File.Exists(System.IO.Path.Combine(Program.Data,"position.ini"))&&!Program.Diagnostic){
+                    var area=Screen.PrimaryScreen.WorkingArea;
+                    Location=Clamp(new Point(area.Right-diameter-18,area.Top+22));
+                }
             }
             RefreshOverlay(true);Render();
         }
