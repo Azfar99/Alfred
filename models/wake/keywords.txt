@@ -2,3 +2,6 @@
 ▁HE Y ▁A L F RE D :3.0 #0.10 @hey_alfred
 ▁OKAY ▁A L F RE D :3.0 #0.10 @okay_alfred
 ▁O K ▁A L F RE D :3.0 #0.10 @ok_alfred
+▁HI ▁A L F RE D :3.0 #0.10 @hi_alfred
+▁ARE ▁YOU ▁THERE ▁A L F RE D :3.0 #0.10 @are_you_there_alfred
+▁HI ▁ARE ▁YOU ▁THERE ▁A L F RE D :3.0 #0.10 @hi_are_you_there_alfred

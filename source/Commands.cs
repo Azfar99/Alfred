@@ -68,7 +68,7 @@ namespace Alfred {
             if(Has(s,"রিস্টার্ট","restart","reboot")) return new Intent("restart","","পিসি রিস্টার্ট করব?");
             if(Has(s,"আলফ্রেড বন্ধ","alfred quit","quit alfred","exit alfred","তুমি বন্ধ হও")) return new Intent("quit","","Alfred পুরোপুরি বন্ধ");
             if(Has(s,"মাইক বন্ধ","শোনা বন্ধ","ঘুমাও","stop listening","pause microphone")) return new Intent("pause","","মাইক বন্ধ");
-            if(Has(s,"ক্যালকুলেটর","ক্যালকুলেটার","ক্যালকুলেটারে","calculator")) return new Intent("calculator","","ক্যালকুলেটর খোলা হচ্ছে");
+            if(Has(s,"ক্যালকুলেটর","ক্যালকুলেটার","ক্যালকুলেটারে","calculator","কাল্কিলেডর","ক্যালকুলেটরটা")) return new Intent("calculator","","ক্যালকুলেটর খোলা হচ্ছে");
             if(Has(s,"নোটপ্যাড","নোট প্যাড","নোটপেড","নোট পেড","নোর্ডপেট","notepad")) return new Intent("notepad","","নোটপ্যাড খোলা হচ্ছে");
             if(Has(s,"আলফ্রেড ফোল্ডার","alfred folder")) return new Intent("folder","","Alfred-এর ফোল্ডার খোলা হচ্ছে");
             if(Has(s,"ফাইল এক্সপ্লোরার","file explorer","এক্সপ্লোরার")) return new Intent("explorer","","ফাইল এক্সপ্লোরার খোলা হচ্ছে");
@@ -77,7 +77,7 @@ namespace Alfred {
                 if(Has(s,"কমা","কমান","কম কর","কমিয়ে","কমিয়ে","down","lower","decrease")) return new Intent("volume-down","","ভলিউম কমানো হচ্ছে");
                 if(Has(s,"বাড়া","বাড়াও","বাড়াও","বাড়িয়ে","বাড়িয়ে","বেশি","up","increase")) return new Intent("volume-up","","ভলিউম বাড়ানো হচ্ছে");
             }
-            if(Has(s,"কটা বাজে","কয়টা বাজে","কয়টা বাজে","কয়টা বাজে","সময় বল","সময় বল","what time","time now")) return new Intent("time","",DateTime.Now.ToString("h:mm tt"));
+            if(Has(s,"কটা বাজে","কয়টা বাজে","কয়টা বাজে","কয়টা বাজে","সময় বল","সময় বল","what time","time now","সময় কত","সময় কত","কটা বেজেছে")) return new Intent("time","",DateTime.Now.ToString("h:mm tt"));
             if(Has(s,"হেল্প","সাহায্য","কি করতে পারো","কী করতে পারো","help","commands")) return new Intent("help","","কমান্ডের তালিকা");
             string spaced=s.Replace("ডট", ".").Replace(" dot ",".");
             spaced=Regex.Replace(spaced,@"\s*\.\s*", ".");

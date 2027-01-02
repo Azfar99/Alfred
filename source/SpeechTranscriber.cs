@@ -76,9 +76,18 @@ namespace Alfred {
                         lock(gate) { if(disposed) throw new OperationCanceledException("Transcription stopped."); fallbackUsed = true; lastError = "Turbo GPU failed: " + Limit(gpuError.Message, 1200); }
                     }
                 }
-                return Run(Path.Combine(root, "engine", "Release", "whisper-cli.exe"),
-                           SelectCpuModel(root,language),
-                           audio, output, token, language, dictation, false, watch);
+                string cpu=Path.Combine(root,"engine","Release","whisper-cli.exe");
+                string first=Run(cpu,SelectCpuModel(root,language),audio,output,token,language,dictation,false,watch);
+                if(language=="auto" && NeedsBengaliRetry(first)){
+                    string model=SelectCpuModel(root,"bn");
+                    if(model.EndsWith("bengali-q5_1.bin")){
+                        lock(gate)scriptRetry=true;
+                        string retry=Run(cpu,model,audio,output,token,"bn",dictation,false,watch);
+                        if(!String.IsNullOrWhiteSpace(retry))return retry;
+                        File.WriteAllText(output+".txt",first,Encoding.UTF8);
+                    }
+                }
+                return first;
             }
             catch(Exception error) {
                 lock(gate) { lastError = Limit((lastError.Length == 0 ? "" : lastError + " | ") + error.Message, 1800); }
@@ -92,6 +101,16 @@ namespace Alfred {
             if(language=="bn"&&File.Exists(bn)&&new FileInfo(bn).Length==190085487)return bn;
             if(!File.Exists(small)||new FileInfo(small).Length<1000000)throw new IOException("Whisper model missing. Run git lfs pull or reinstall the portable build.");
             return small;
+        }
+        // The app writes 16 kHz mono PCM. Bound encoder work on short commands only,
+        // keeping headroom for padding. Unknown formats and long dictation use full context.
+        internal static int CommandContext(string path,string language){
+            using(var file=File.OpenRead(path))using(var b=new BinaryReader(file)){
+                if(file.Length<44||file.Length>8*32000+8192||b.ReadUInt32()!=0x46464952)return 0;
+                file.Position=20;
+                if(b.ReadUInt16()!=1||b.ReadUInt16()!=1||b.ReadInt32()!=16000||b.ReadInt32()!=32000)return 0;
+                return Math.Max(language=="en"?320:512,(int)(file.Length/640)+156);
+            }
         }
         string Run(string executable, string model, string audio, string output, CancellationToken token,
                    string language, bool dictation, bool gpu, Stopwatch totalWatch) {
@@ -112,6 +131,10 @@ namespace Alfred {
             info.Arguments = "-m " + Quote(model) + " -f " + Quote(audio) + " -l " + language +
                 " -t "+threads+" -p 1 -nt -otxt -of " + Quote(output) + " -bs " + (gpu && (dictation || language == "bn") ? "3" : "1") +
                 " -bo 1 -sns" + (gpu ? "" : " -ng");
+            if(!gpu&&!dictation){
+                int context=CommandContext(audio,language);
+                if(context>0)info.Arguments+=" -ac "+context;
+            }
             info.EnvironmentVariables["TEMP"] = temp;
             info.EnvironmentVariables["TMP"] = temp;
             StringBuilder errors = new StringBuilder();
@@ -127,7 +150,7 @@ namespace Alfred {
                     lock(gate) {
                         if(disposed) throw new OperationCanceledException("Transcription stopped.");
                         CheckCancellation(token);
-                        process.Start(); active = process; actualLanguage = language; backend = gpu ? "Whisper large-v3-turbo Q5 / CUDA" : (model.EndsWith("bengali-q5_1.bin")?"Whisper Bengali Q5 / CPU":"Whisper multilingual small Q5 / CPU");
+                        process.Start(); ChildLifetime.Track(process); active = process; actualLanguage = language; backend = gpu ? "Whisper large-v3-turbo Q5 / CUDA" : (model.EndsWith("bengali-q5_1.bin")?"Whisper Bengali Q5 / CPU":"Whisper multilingual small Q5 / CPU");
                     }
                     try { process.PriorityClass = ProcessPriorityClass.BelowNormal; } catch { }
                     process.BeginErrorReadLine(); process.BeginOutputReadLine();

@@ -82,7 +82,7 @@ namespace Alfred {
             frame.Speech=Sherpa.VadDetected(vad)!=0;if(frame.Speech)Interlocked.Increment(ref voiceFrameCount);
             // Never retain native VAD segment buffers; the managed bounded queues own PCM.
             while(Sherpa.VadEmpty(vad)==0)Sherpa.VadPop(vad);
-            if(frame.Speech){if(!wasSpeech)speechStart=Math.Max(0,frame.Start-Rate/5);lastSpeechEnd=frame.End;resetDuringSilence=false;}
+            if(frame.Speech){if(!wasSpeech&&(lastSpeechEnd<0||frame.Start-lastSpeechEnd>=Rate/2))speechStart=Math.Max(0,frame.Start-Rate/5);lastSpeechEnd=frame.End;resetDuringSilence=false;}
             wasSpeech=frame.Speech;
             lock(gate){
                 ring.Enqueue(frame);while(ring.Count>RingFrames)ring.Dequeue();
@@ -90,12 +90,31 @@ namespace Alfred {
             }
             int generation=enableVersion;
             if(!enabled)return;
-            if(!frame.Speech&&!resetDuringSilence&&lastSpeechEnd>=0&&frame.End-lastSpeechEnd>=Rate/2){appliedEnableVersion=-1;resetDuringSilence=true;}
+            if(spotter==IntPtr.Zero)CreateSpotter();
+            // At rest, run VAD only. Resume with pre-roll so the first syllable survives
+            // VAD startup. Finish decoding the keyword tail before parking the stream.
+            if(!frame.Speech&&(lastSpeechEnd<0||frame.End-lastSpeechEnd>=Rate/2)){
+                if(!resetDuringSilence){
+                    if(keywordStream!=IntPtr.Zero){Sherpa.DestroyStream(keywordStream);keywordStream=IntPtr.Zero;}
+                    appliedEnableVersion=-1;resetDuringSilence=true;
+                }
+                return;
+            }
             if(appliedEnableVersion!=generation){
                 if(keywordStream!=IntPtr.Zero)Sherpa.DestroyStream(keywordStream);
                 keywordStream=Sherpa.CreateKeywordStream(spotter);
                 if(keywordStream==IntPtr.Zero)throw new IOException("Could not create keyword stream.");
                 appliedEnableVersion=generation;keywordBase=frame.Start;
+                if(frame.Speech){
+                    AudioFrame[] previous;
+                    lock(gate)previous=ring.ToArray();
+                    for(int i=Math.Max(0,previous.Length-16);i<previous.Length-1;i++){
+                        var prior=previous[i];keywordBase=Math.Min(keywordBase,prior.Start);
+                        for(int j=0;j<prior.Samples.Length;j++)normalized[j]=prior.Samples[j]/32768f;
+                        Sherpa.Accept(keywordStream,Rate,normalized,prior.Samples.Length);
+                    }
+                    for(int i=0;i<frame.Samples.Length;i++)normalized[i]=frame.Samples[i]/32768f;
+                }
             }
             Sherpa.Accept(keywordStream,Rate,normalized,frame.Samples.Length);
             while(Sherpa.KeywordReady(spotter,keywordStream)!=0){
@@ -119,16 +138,23 @@ namespace Alfred {
                     if(!known||!atStart||!recent){lastDecision=!known?"unapproved wake phrase":!atStart?"phrase inside longer speech":"keyword outside recent speech";Interlocked.Increment(ref wakeRejected);continue;}
                     lastDecision="accepted greeted wake at utterance start";
                     Enabled=false;
-                    WakeHit hit=new WakeHit{Phrase=phrase.Replace('_',' '),StartSample=first,EndSample=Math.Min(frame.End,Math.Max(first,end))};
+                    WakeHit hit=new WakeHit{Phrase=phrase.Replace('_',' '),StartSample=first,DetectedSample=frame.End,EndSample=Math.Min(frame.End,Math.Max(first,end))};
                     Action<WakeHit> found=WakeDetected;if(found!=null)found(hit);
                     break;
                 }finally{if(pointer!=IntPtr.Zero)Sherpa.DestroyKeywordResult(pointer);}
             }
         }
         public string Custom="",KeywordFile="";
-        bool AllowedWake(string phrase){if(Custom!="")return String.Equals(phrase.Replace('_',' '),Custom,StringComparison.OrdinalIgnoreCase);string value=(phrase??"").Replace('_',' ').Trim().ToLowerInvariant();return value=="hello alfred"||value=="hey alfred"||value=="okay alfred"||value=="ok alfred";}
+        bool AllowedWake(string phrase){if(Custom!="")return String.Equals(phrase.Replace('_',' '),Custom,StringComparison.OrdinalIgnoreCase);string value=(phrase??"").Replace('_',' ').Trim().ToLowerInvariant();return value=="hello alfred"||value=="hey alfred"||value=="okay alfred"||value=="ok alfred"||value=="hi alfred"||value=="are you there alfred"||value=="hi are you there alfred";}
         void CreateNative(){
             Sherpa.Load(nativeDir);
+            if(enabled)CreateSpotter();
+            Sherpa.VadConfig vc=new Sherpa.VadConfig();
+            vc.silero.model=Path.Combine(modelDir,"silero_vad.onnx");vc.silero.threshold=0.5f;vc.silero.min_silence_duration=0.25f;vc.silero.min_speech_duration=0.10f;vc.silero.window_size=FrameSize;vc.silero.max_speech_duration=30;
+            vc.sample_rate=Rate;vc.num_threads=1;vc.provider="cpu";
+            vad=Sherpa.CreateVad(ref vc,40);if(vad==IntPtr.Zero)throw new IOException("Speech activity model could not be loaded.");
+        }
+        void CreateSpotter(){
             string wake=Path.Combine(modelDir,"wake");
             Sherpa.KwsConfig config=new Sherpa.KwsConfig();
             config.feature.sample_rate=Rate;config.feature.feature_dim=80;
@@ -140,20 +166,28 @@ namespace Alfred {
             config.keywords_file=KeywordFile.Length==0?Path.Combine(wake,"keywords.txt"):KeywordFile;
             if(!File.Exists(config.keywords_file))throw new FileNotFoundException("Alfred keyword definitions are missing.",config.keywords_file);
             spotter=Sherpa.CreateKeywordSpotter(ref config);if(spotter==IntPtr.Zero)throw new IOException("Keyword model could not be loaded.");
-            Sherpa.VadConfig vc=new Sherpa.VadConfig();
-            vc.silero.model=Path.Combine(modelDir,"silero_vad.onnx");vc.silero.threshold=0.5f;vc.silero.min_silence_duration=0.25f;vc.silero.min_speech_duration=0.10f;vc.silero.window_size=FrameSize;vc.silero.max_speech_duration=30;
-            vc.sample_rate=Rate;vc.num_threads=1;vc.provider="cpu";
-            vad=Sherpa.CreateVad(ref vc,40);if(vad==IntPtr.Zero)throw new IOException("Speech activity model could not be loaded.");
         }
         static string Find(string directory,string pattern){string[] files=Directory.GetFiles(directory,pattern);if(files.Length!=1)throw new FileNotFoundException("Expected one "+pattern+" model in "+directory);return files[0];}
         void DestroyNative(){if(keywordStream!=IntPtr.Zero){Sherpa.DestroyStream(keywordStream);keywordStream=IntPtr.Zero;}if(spotter!=IntPtr.Zero){Sherpa.DestroySpotter(spotter);spotter=IntPtr.Zero;}if(vad!=IntPtr.Zero){Sherpa.DestroyVad(vad);vad=IntPtr.Zero;}}
         // File-based probe uses the same VAD/KWS processing as the microphone, without opening a device.
-        public WakeHit[] ProbeFile(string path){
+        public WakeHit[] ProbeFile(string path){bool command;return ProbeFile(path,out command);}
+        public WakeHit[] ProbeFile(string path,out bool command){
+            SpeechSegment segment;return ProbeFile(path,out command,out segment);
+        }
+        internal WakeHit[] ProbeFile(string path,out bool command,out SpeechSegment segment){
+            command=false;segment=null;
             if(started||stopping)throw new InvalidOperationException("Use a fresh SpeechInput for a file probe.");
             List<WakeHit> hits=new List<WakeHit>();Action<WakeHit> found=delegate(WakeHit hit){hits.Add(hit);};WakeDetected+=found;
             try{
                 CreateNative();short[] samples=ReadWave(path);
                 for(int offset=0;offset<samples.Length+Rate;offset+=FrameSize){short[] part=new short[FrameSize];int n=Math.Min(FrameSize,Math.Max(0,samples.Length-offset));if(n>0)Array.Copy(samples,offset,part,0,n);ProcessFrame(new AudioFrame(offset,part));}
+                if(hits.Count>0){
+                    using(var test=new SpeechSession(null)){
+                        foreach(var f in ring)if(f.End>hits[0].EndSample-1280)test.Push(f);
+                        command=test.HasCommandAfterWake(hits[0].EndSample,CancellationToken.None);
+                        if(command)segment=test.Next(CancellationToken.None,15,0.38,6);
+                    }
+                }
                 return hits.ToArray();
             }finally{WakeDetected-=found;DestroyNative();}
         }
@@ -182,7 +216,7 @@ namespace Alfred {
                 if(stopping||error.Length>0)return;
                 try{
                     WaveHeader h=(WaveHeader)Marshal.PtrToStructure(pointer,typeof(WaveHeader));int count=Math.Min(FrameSize,(int)h.recorded/2);
-                    if(count>0){short[] samples=new short[count];Marshal.Copy(h.data,samples,0,count);double sum=0;for(int i=0;i<count;i++)sum+=(double)samples[i]*samples[i];int peak=(int)Math.Min(100,Math.Sqrt(sum/count)/32768*700);level=peak;if(peak>peakInput)peakInput=peak;
+                    if(count>0){short[] samples=new short[count];Marshal.Copy(h.data,samples,0,count);double sum=0;for(int i=0;i<count;i++)sum+=(double)samples[i]*samples[i];int peak=(int)Math.Min(100,Math.Round(Math.Sqrt(sum/count)/32768*700));level=peak;if(peak>peakInput)peakInput=peak;
                         lock(gate){if(input.Count>=InputQueueFrames){Fail("The audio worker fell behind. Pause and resume the microphone.");return;}input.Enqueue(new AudioFrame(sampleCount,samples){Header=pointer});sampleCount+=count;}available.Set();}
 
                 }catch(Exception ex){if(!stopping)Fail("Microphone capture failed: "+ex.Message);}
@@ -248,7 +282,7 @@ namespace Alfred {
             [DllImport(Dll,CallingConvention=CallingConvention.Cdecl,EntryPoint="SherpaOnnxVoiceActivityDetectorPop")]internal static extern void VadPop(IntPtr vad);
         }
     }
-    public sealed class WakeHit{public string Phrase;public long StartSample,EndSample;}
+    public sealed class WakeHit{public string Phrase;public long StartSample,EndSample,DetectedSample;}
     public sealed class SpeechSegment{
         internal readonly short[] samples;public long StartSample{get;internal set;}public int PeakLevel{get;internal set;}public int VoiceFrames{get;internal set;}public bool Heard{get{return VoiceFrames>0;}}public int DurationMs{get{return samples.Length*1000/SpeechInput.Rate;}}
         internal SpeechSegment(short[] pcm){samples=pcm;}
@@ -264,6 +298,26 @@ namespace Alfred {
         internal void Fail(string message){lock(gate){if(disposed)return;failure=message;changed.Set();}}
         // Use only to suppress Alfred's own spoken feedback; normal inference keeps collecting audio.
         public void DiscardPending(){lock(gate){pending.Clear();queuedSamples=0;}}
+        // KWS emits a timestamp for the final token. Keep the frames in the queue:
+        // a command spoken without a pause must not be lost while deciding to answer.
+        internal bool HasCommandAfterWake(long end,CancellationToken cancel){
+            var wait=Stopwatch.StartNew();
+            while(true){
+                cancel.ThrowIfCancellationRequested();
+                lock(gate){
+                    if(disposed)throw new ObjectDisposedException("SpeechSession");
+                    if(failure.Length!=0)throw new IOException(failure);
+                    int voiced=0; long last=-1;
+                    foreach(var frame in pending){
+                        last=frame.End;
+                        if(frame.Start>=end+SpeechInput.Rate*36/100&&frame.Speech&&++voiced>=2)return true;
+                    }
+                    if(last>=end+SpeechInput.Rate*49/100)return false;
+                }
+                if(wait.ElapsedMilliseconds>1600)throw new IOException("No microphone frames after wake.");
+                changed.WaitOne(32);
+            }
+        }
         public SpeechSegment Next(CancellationToken cancel,int maxSeconds,double trailingSilenceSeconds,double initialSilenceSeconds){
             if(maxSeconds<1||maxSeconds>60||trailingSilenceSeconds<0.1||trailingSilenceSeconds>5||initialSilenceSeconds<0.1||initialSilenceSeconds>120)throw new ArgumentOutOfRangeException("Speech segment timing is outside supported bounds.");
             lock(gate){if(disposed)throw new ObjectDisposedException("SpeechSession");if(readers!=0)throw new InvalidOperationException("Only one reader may consume a speech session.");readers++;}
