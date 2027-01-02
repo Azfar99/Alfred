@@ -26,6 +26,8 @@ namespace Alfred {
             if(Arithmetic(raw))return new Intent("calculate",Regex.Replace(raw.Trim(),@"^what(?: is|'s)\s+","",RegexOptions.IgnoreCase),"হিসাবের ফল");
             Match note=Regex.Match((raw??"").Trim(),@"^(?:একটা\s+)?(?:নোট\s*(?:লিখে রাখো|করে রাখো|লিখো|রাখো)|লিখে রাখো|take a note|note that)\s*[:,-]?\s+(.+)$",RegexOptions.IgnoreCase);
             if(note.Success&&Normalize(note.Groups[1].Value)!="না")return new Intent("note-save",note.Groups[1].Value,"নোট সেভ করেছি");
+            Intent daily=Daily.Parse(raw);
+            if(daily!=null)return daily;
             Intent voiceAction=VoiceActions.Parse(raw);if(voiceAction!=null)return voiceAction;
             bool negative=Regex.IsMatch(s,@"(^|[^\p{L}\p{M}\p{N}])(না|নয়|নাই|don't|do not)(?=$|[^\p{L}\p{M}\p{N}])") || Has(s,"করো না","করবে না","don't");
             if(Has(s,"shutdown cancel","cancel shutdown","cancel restart","বন্ধ বাতিল","শাটডাউন বাতিল","রিস্টার্ট বাতিল")) return new Intent("cancel-power","","পিসি বন্ধ/রিস্টার্ট বাতিল");

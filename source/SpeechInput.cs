@@ -191,7 +191,7 @@ namespace Alfred {
                 return hits.ToArray();
             }finally{WakeDetected-=found;DestroyNative();}
         }
-        static short[] ReadWave(string path){
+        internal static short[] ReadWave(string path){
             using(BinaryReader reader=new BinaryReader(File.OpenRead(path))){
                 if(new string(reader.ReadChars(4))!="RIFF")throw new IOException("Expected a WAV file.");reader.ReadInt32();if(new string(reader.ReadChars(4))!="WAVE")throw new IOException("Expected WAVE audio.");
                 bool format=false;int sourceRate=0;short[] result=null;

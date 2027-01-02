@@ -22,6 +22,19 @@ namespace Alfred {
                 Require(Commands.Parse("Open calculator.").Kind=="calculator","Calculator");
                 Require(Commands.Parse("do not open calculator").Kind=="unknown","Negative command");
             }
+            Require(Daily.Endpoint("fish & chips",false,false).Contains("fish%20%26%20chips"),"Query encoding");
+            Require(Commands.Parse("বাংলাদেশ নিয়ে সর্বশেষ খবর").Kind=="news"&&!Policy.Dialogue("research a topic"),"Web routing");
+            string rss="<rss><channel><item><title>Bad</title><link>file:///bad</link></item>"+
+                "<item><title>Headline</title><link>https://example.org/</link><description>&lt;b&gt;Snippet&lt;/b&gt;</description></item></channel></rss>";
+            string first;
+            using(var xml=new MemoryStream(Encoding.UTF8.GetBytes(rss))){
+                var result=Daily.Results(xml,false,false,CancellationToken.None,out first);
+                Require(!result.Contains("Bad")&&first.Contains("Snippet")&&!first.Contains("<"),"RSS filtering");
+            }
+            using(var xml=new MemoryStream(Encoding.UTF8.GetBytes(rss))){
+                bool rejected=false;try{Daily.Results(xml,true,false,CancellationToken.None,out first);}catch(IOException){rejected=true;}
+                Require(rejected,"Undated news");
+            }
             return "PASS greeting boundaries, handoff, 3000 routing checks";
         }
         internal static void Run(string test){
@@ -30,7 +43,10 @@ namespace Alfred {
             File.WriteAllText(file,"");
             Action<string> log=delegate(string v){File.AppendAllText(file,v+Environment.NewLine,Encoding.UTF8);};
             try{
-                if(test=="--memory-check")Memory(log);
+                if(test=="--conversation-check")Conversation(log);
+                else if(test=="--public-check")Public(log);
+                else if(test=="--everyday-check")Everyday(log);
+                else if(test=="--memory-check")Memory(log);
                 else if(test=="--wake-check")Wake(log);
                 else if(test=="--output-check")Output(log);
                 else if(test=="--mic-level-check")Input(log);
@@ -72,6 +88,92 @@ namespace Alfred {
                     try{b.Answer(p,turns.ToArray(),"","Stop now",delegate{},delegate{},stop.Token);}
                     catch(OperationCanceledException){cancelled=true;}
                     Require(cancelled,"Pre-cancelled reply started");
+                }
+            }
+        }
+        static void Public(Action<string> log){
+            var site=Commands.Parse("open example.com");
+            Require(site.Kind=="website"&&Policy.Review(site.Kind)&&new Uri(site.Value).Host=="example.com","Website dispatch");
+            var request=(System.Net.HttpWebRequest)System.Net.WebRequest.Create(site.Value);
+            request.Method="HEAD";request.AllowAutoRedirect=false;request.Timeout=9000;
+            using(var page=(System.Net.HttpWebResponse)request.GetResponse()){
+                Require(page.StatusCode==System.Net.HttpStatusCode.OK,"Website unreachable");
+                log("PASS example.com via parsed website URL HTTP 200");
+            }
+            foreach(var pair in new[]{"Research Solar System","latest news about technology","সর্বশেষ খবর বাংলাদেশ"}){
+                var intent=Commands.Parse(pair);bool news=intent.Kind=="news";
+                Require((news||intent.Kind=="research")&&Policy.Review(intent.Kind),"Web query escaped review");
+                var sw=Stopwatch.StartNew();string spoken;
+                var list=Daily.Fetch(intent.Value,news,Orb.HasBengali(pair),CancellationToken.None,out spoken);
+                Require(list.Contains("https://")&&spoken.Length>15&&!spoken.Contains("https://"),"Web result format");
+                log("PASS "+intent.Kind+" ms="+sw.ElapsedMilliseconds+" chars="+list.Length+" first="+spoken.Substring(0,Math.Min(80,spoken.Length)));
+            }
+        }
+        static void Everyday(Action<string> log){
+            string folder=Path.Combine(Program.Temp,Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try{
+                string movie=Directory.CreateDirectory(Path.Combine(folder,"Movies")).FullName;
+                Require(Daily.Movies(new[]{folder}).Single()==movie&&Commands.Parse("মুভি ফোল্ডার খোলো").Kind=="movies","Movies");
+                Directory.Delete(movie);
+                Require(Daily.Movies(new[]{folder}).Count==0,"Missing folder");
+                var drive=Commands.Parse("How much free space is on "+Program.Root[0]+" drive?");
+                Require(drive.Kind=="drive"&&Daily.Drive(drive.Value,false).Contains("GiB free"),"Physical drive");
+                log("PASS movie directory discovery, missing folder and real disk capacity");
+                foreach(string[] pair in new[]{
+                    new[]{"open wikipedia.org","website"},new[]{"search for Bengali recipes","website"},
+                    new[]{"open Excel","app"},new[]{"open Notepad","notepad"},new[]{"VS Code খোলো","app"},
+                    new[]{"write here meeting at five","draft-write"},new[]{"রিমাকে লিখো আমি একটু পরে আসব","chat-write"},
+                    new[]{"message to Sam saying I will be late","chat-write"},new[]{"send it","draft-send"}}){
+                    Intent i=Commands.Parse(pair[0]);
+                    Require(i.Kind==pair[1]&&Policy.Review(i.Kind),"Route "+pair[0]+" became "+i.Kind);
+                    if(i.Kind=="website")Require(i.Value.StartsWith("https://")&&!String.IsNullOrEmpty(new Uri(i.Value).Host),"URL");
+                    if(i.Kind=="chat-write")Require(i.Contact==(Orb.HasBengali(pair[0])?"রিমা":"Sam")&&i.Value.Length>6,"Recipient or message lost");
+                    log("PASS "+i.Kind+" review");
+                }
+                log(DraftSession.SelfTest().Trim());
+                var tasks=new[]{
+                    new[]{"Write a short letter to Sam requesting leave for Friday. Use 40 words or less.","sam","friday"},
+                    new[]{"রিমাকে একটি ছোট চিঠি লিখে দাও। আগামীকাল দেখা হবে।","রিমা","আগামীকাল"},
+                    new[]{"What is the capital of France? One word.","paris",""},
+                    new[]{"বাংলাদেশের রাজধানী কী? শুধু নামটি বলো।","ঢাকা",""}};
+                using(var brain=new Brain())using(var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(3))){
+                    foreach(var sample in tasks){
+                        string question=sample[0];bool write=Daily.Writing(question);
+                        Require(!write||Policy.Dialogue(question),"Writing sent to desktop");
+                        string answer=brain.Answer(new Preferences(),new Turn[0],"",write?Daily.WritingPrompt(question):question,delegate{},delegate{},deadline.Token);
+                        log("response first_ms="+brain.FirstMs+" total_ms="+brain.TotalMs+" "+answer.Replace("\n"," ").Substring(0,Math.Min(300,answer.Length)));
+                        Require(answer.ToLowerInvariant().Contains(sample[1])&&answer.ToLowerInvariant().Contains(sample[2]),"Answer omitted a required detail");
+                    }
+                }
+            }finally{if(!Directory.EnumerateFileSystemEntries(folder).Any())Directory.Delete(folder);}
+        }
+        static void Conversation(Action<string> log){
+            using(var brain=new Brain())using(var deadline=new CancellationTokenSource(TimeSpan.FromMinutes(2))){
+                foreach(var item in new[]{
+                    new[]{"en","What is the capital of France?","france","capital","paris"},
+                    new[]{"bn","বাংলাদেশের রাজধানী কী?","বাংলাদেশ","রাজধানী","ঢাকা"},
+                    new[]{"bn","বাংলাদেশের রাজধানী কোন শহর?","বাংলাদেশ","রাজধানী","ঢাকা"}
+                }){
+                    string path=Path.Combine(Program.Temp,Guid.NewGuid().ToString("N")+".wav");
+                    try{
+                        File.WriteAllBytes(path,item[0]=="bn"?BanglaSpeech.Render(item[1],0,true,deadline.Token,true):VoiceOutput.Render(item[1],new Preferences{Deep=false}));
+                        new SpeechSegment(SpeechInput.ReadWave(path)).Save(path);
+                        var sw=Stopwatch.StartNew();
+                        using(var recognizer=new SpeechTranscriber()){
+                            string heard=recognizer.Transcribe(path,path,deadline.Token,item[0],false);
+                            log(item[0]+" transcript="+heard+" decode_ms="+recognizer.ElapsedMs);
+                            Require(heard.ToLowerInvariant().Contains(item[2])&&heard.ToLowerInvariant().Contains(item[3]),"Transcription lost topic");
+                            Require(Policy.Dialogue(heard)||Commands.Parse(heard).Kind=="unknown","Question routed to desktop");
+                            string answer=brain.Answer(new Preferences(),new Turn[0],"",heard,delegate{},delegate{},deadline.Token);
+                            log("answer="+answer+" first_ms="+brain.FirstMs);
+                            Require(answer.ToLowerInvariant().Contains(item[4]),"Answer lost meaning");
+                            File.WriteAllBytes(path,VoiceOutput.Render(answer.Replace("*","").Replace("#","").Replace("`",""),new Preferences()));
+                            var pcm=SpeechInput.ReadWave(path);
+                            Require(pcm.Length>3200 && pcm.Any(x=>Math.Abs((int)x)>100),"No reply audio");
+                            log("PASS "+item[0]+" voice_question_to_audio_ms="+sw.ElapsedMilliseconds+" speech_ms="+(pcm.Length/16));
+                        }
+                    }finally{File.Delete(path);File.Delete(path+".txt");}
                 }
             }
         }

@@ -14,7 +14,7 @@ namespace Alfred {
         static readonly string Engine=Path.Combine(Folder,"piper","piper.exe");
         static readonly string Model=Path.Combine(Folder,"bn.onnx");
         public static bool Available {get{return File.Exists(Engine)&&File.Exists(Model)&&File.Exists(Model+".json");}}
-        public static byte[] Render(string text,int speed,bool deep,CancellationToken token){
+        public static byte[] Render(string text,int speed,bool deep,CancellationToken token,bool fixture=false){
             // This Piper runtime accepts one code point per ID. Adapt only the five unsupported clusters in the pinned file.
             string config=File.ReadAllText(Model+".json");
             foreach(string pair in new[]{"aɪ","aʊ","ɔɪ","eɪ","oʊ"})
@@ -24,7 +24,7 @@ namespace Alfred {
             try{
                 File.WriteAllText(cfg,config,new UTF8Encoding(false));
                 var start=new System.Diagnostics.ProcessStartInfo(Engine,"-m \""+Model+"\" -c \""+cfg+"\" -f \""+wav+
-                    "\" -s "+(deep?"9":"0")+" --length_scale "+((deep?0.82:1.0)-speed*0.05).ToString(System.Globalization.CultureInfo.InvariantCulture)){
+                    "\" -s "+(deep?"9":"0")+(fixture?" --noise_scale 0 --noise_w 0":"")+" --length_scale "+((deep?0.82:1.0)-speed*0.05).ToString(System.Globalization.CultureInfo.InvariantCulture)){
                     WorkingDirectory=Path.GetDirectoryName(Engine),UseShellExecute=false,CreateNoWindow=true,
                     RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true};
                 start.EnvironmentVariables["LOCALAPPDATA"]=Program.Temp;

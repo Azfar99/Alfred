@@ -29,7 +29,7 @@ namespace Alfred {
             Directory.CreateDirectory(Data);Directory.CreateDirectory(Temp);
             Environment.SetEnvironmentVariable("TEMP",Temp);Environment.SetEnvironmentVariable("TMP",Temp);
             Environment.CurrentDirectory=Root;
-            if(args.Length==1&&(args[0]=="--memory-check"||args[0]=="--wake-check"||args[0]=="--output-check"||args[0]=="--mic-level-check")){
+            if(args.Length==1&&(args[0]=="--conversation-check"||args[0]=="--everyday-check"||args[0]=="--public-check"||args[0]=="--memory-check"||args[0]=="--wake-check"||args[0]=="--output-check"||args[0]=="--mic-level-check")){
                 ResponseChecks.Run(args[0]);return;
             }
             if(args.Length>0&&args[0]=="--verify-sources"){
@@ -122,7 +122,7 @@ namespace Alfred {
             menu.Font=new Font("Nirmala UI",10);menu.BackColor=Color.FromArgb(28,32,41);menu.ForeColor=Color.White;menu.ShowImageMargin=false;
             tray.Icon=Native.TrayGlyph();tray.Text="Alfred — বাম ক্লিকে মাইক ও অপশন";tray.Visible=!Program.Diagnostic;tray.MouseClick+=delegate{TrayOptions();};
             menu.Closed+=delegate{menuOpen=false;hover=ClientRectangle.Contains(PointToClient(Cursor.Position));Render();};
-            MouseEnter+=delegate{hover=true;Render();};MouseLeave+=delegate{if(!down){MouseLeave+=delegate{hover=false;Render();};}};
+            MouseEnter+=delegate{hover=true;Render();};MouseLeave+=delegate{if(!down){hover=false;Render();}};
             MouseDown+=OnDown;MouseMove+=OnMove;MouseUp+=OnUp;
             timer.Interval=66;timer.Tick+=OnTick;
             if(Program.Diagnostic)Offscreen(this);
@@ -350,12 +350,17 @@ namespace Alfred {
                 }catch(OperationCanceledException){}
                 catch(Exception ex){Ui(delegate{if(token.IsCancellationRequested||paused)return;if(dictationSegment)StopDictation(false);commandStage="error";Feed("Voice",ex.Message);Flash("Voice: "+ex.Message,false);});}
                 finally{TryDelete(audio);TryDelete(output+".txt");Ui(delegate{busy=false;audioLevel=0;if(job!=null){job.Dispose();job=null;}if(!dictating&&!retryCommand)EndSpeechSession();
-                    if(oneShot&&!dictating){oneShot=false;paused=true;retryCommand=false;CloseSpeechInput();if(active==null)SetState("paused","Microphone off");else if(panel!=null)panel.Status(phase,message,true,0,speechLanguage);}
+                    FinishSingleTurn();
                     ContinueListening();});}
             });
         }
         public static string StripWakePrefix(string text){return System.Text.RegularExpressions.Regex.Replace(text??"",@"^(?:(?:hello|hey|hi|okay|ok|হ্যালো|হেলো|হেই|হাই|ওকে)[,।.!?\s]+)?(?:are you there[,।.!?\s]+)?(?:alfred|আলফ্রেড|অ্যালফ্রেড)(?=$|[,।.!?\s])[,।.!?\s]*(?:(?:bhai|vai|ভাই)[,।.!?\s]+)?","",System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim();}
         static void TryDelete(string f){try{if(File.Exists(f))File.Delete(f);}catch{}}
+        // A draft worker checks paused. Wait until recognition and draft work both settle.
+        void FinishSingleTurn(){
+            if(!oneShot||inputBusy||busy||dictating)return;
+            oneShot=false;paused=true;retryCommand=false;CloseSpeechInput();if(active==null)SetState("paused","Microphone off");else if(panel!=null)panel.Status(phase,message,true,0,speechLanguage);
+        }
         void DraftAction(Intent i){
             if(inputBusy||screenshotBusy){Flash("আগের কাজ শেষ হলে আবার বলো",false);return;}
             if(paused){Flash("লেখার ভয়েস নিয়ন্ত্রণের আগে হাতে মাইক চালু করো",false);return;}
@@ -397,6 +402,7 @@ namespace Alfred {
                     if(!good&&dictating)StopDictation(false);
                     Flash(result,good);
                     if(!dictating&&i.Kind!="dictation-start")SpeakResponse(i,good);
+                    FinishSingleTurn();
                     ContinueListening();
                 });
             });
@@ -422,6 +428,9 @@ namespace Alfred {
             });
         }
         void HandleIntent(Intent i){
+            if(i.Kind=="news"||i.Kind=="research"||i.Kind=="movies"||i.Kind=="app"){
+                Lookup(i);return;
+            }
             if(!(dictating&&i.Kind=="draft-dictate")&&Policy.Review(i.Kind)){
                 string target=(i.Contact??"")+" "+(i.Value??"");
                 if(target.Length>400)target=target.Substring(0,400)+"…";
@@ -445,7 +454,7 @@ namespace Alfred {
                     case "website":OpenBrowser(i.Value);break;
                     case "browser":OpenBrowser("https://www.google.com/");break;
                     case "user-folder":Launch(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows),"explorer.exe"),"\""+Helpers.Folder(i.Value)+"\"");break;
-                    case "app":string shortcut=Helpers.FindApp(i.Value);if(shortcut==null)throw new Exception(i.Value+"-এর শর্টকাট পাওয়া যায়নি");Launch(shortcut,null);break;
+                    case "drive":i.Label=Daily.Drive(i.Value,HasBengali(lastHeard));break;
                     case "settings":Launch("ms-settings:",null);break;
                     case "note-save":Helpers.SaveNote(i.Value);break;
                     case "clipboard-note":string copied=Clipboard.GetText();if(String.IsNullOrWhiteSpace(copied))throw new Exception("ক্লিপবোর্ডে লেখা নেই");Helpers.SaveNote(copied.Length>100000?copied.Substring(0,100000):copied);break;
@@ -504,12 +513,16 @@ namespace Alfred {
                 case "note-save":case "clipboard-note":return "Note saved, sir.";
                 case "timer":return "Timer set, sir.";
                 case "timer-cancel":return "All timers cancelled, sir.";
-                case "timer-remaining":case "memory-info":case "disk-info":return "I've shown the result, sir.";
+                case "drive":return i.Label;
+                case "disk-info":return Daily.Drive(Program.Root.Substring(0,1).ToUpperInvariant(),false);
+                case "memory-info":return Helpers.MemoryInfo().Replace("ফাঁকা RAM: ","Available memory is ").Replace(" / "," out of ");
+                case "timer-remaining":return i.Label=="এখন কোনো টাইমার চলছে না"?"There are no timers running.":i.Label.Replace("পরের টাইমারে বাকি: ","Time remaining, ").Replace("মিনিট","minutes").Replace("সেকেন্ড","seconds");
                 case "screenshot":return "Screenshot saved, sir.";
                 case "dictation-start":return "Chat draft ready. Speak naturally; I will write, not send.";
                 case "dictation-stop":return "Chat draft stopped. Review it before sending.";
                 case "voice-preview":return "At your service, sir.";
-                case "draft-send":return "Message sent, sir.";
+                case "draft-send":return "Send requested. Please check the chat for delivery.";
+                case "chat-write":return "Your draft is ready. Review it before sending.";
                 case "draft-write":case "draft-edit":return "The draft is ready for your review, sir.";
                 case "draft-clear":return "Draft cleared, sir.";
                 case "shutdown":case "restart":case "quit":return null;
@@ -523,6 +536,7 @@ namespace Alfred {
                 line=intent.Kind=="time"?"এখন সময় "+DateTime.Now.ToString("HH:mm",CultureInfo.InvariantCulture)+"।":
                     intent.Kind=="date"?"আজকের তারিখ "+intent.Label+"।":intent.Label;
             }
+            if(good&&intent.Kind=="draft-send"&&HasBengali(line))line="পাঠানোর নির্দেশ দিয়েছি। পৌঁছেছে কি না চ্যাটে দেখুন।";
             SpeakLine(line);
         }
         void Flash(string text,bool good){Feed(good?"Done":"Status",text);lastResult=text;flashUntil=DateTime.UtcNow.AddSeconds(2);SetState(good?"success":"notice",text);}

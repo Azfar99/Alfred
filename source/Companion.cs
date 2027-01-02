@@ -98,7 +98,7 @@ namespace Alfred {
             });
         }
         void ManualListen(){
-            if(closing||approval||capturingNote)return;
+            if(closing||approval||capturingNote||inputBusy)return;
             if(active!=null){listenOnReady=true;active.Cancel();return;}
             if(dictating){StopDictation(true);return;}
             if(busy){if(job!=null)job.Cancel();retryCommand=false;return;}
@@ -191,6 +191,7 @@ namespace Alfred {
                 Feed("Alfred","Local chat needs one model download. Open Models → Install chat. Voice commands still work.");return;
             }
             string prompt=raw,context=profile.Relevant(raw);
+            string modelPrompt=Daily.Writing(prompt)?Daily.WritingPrompt(prompt):prompt;
             Turn[] recent=turns.ToArray();
             var request=new CancellationTokenSource();active=request;
             var ct=request.Token;var prefs=profile.P;
@@ -207,7 +208,7 @@ namespace Alfred {
                 var display=new AnswerQueue(Ui,delegate(string chunk){if(active==request&&!ct.IsCancellationRequested)panel.Append(chunk);});
                 VoiceOutput output=prefs.Speak?new VoiceOutput(prefs,ct,progress):null;
                 try{
-                    result=brain.Answer(prefs,recent,context,prompt,progress,delegate(string delta){
+                    result=brain.Answer(prefs,recent,context,modelPrompt,progress,delegate(string delta){
                         display.Push(delta);
                         if(output!=null)output.Append(delta);
                     },ct);
