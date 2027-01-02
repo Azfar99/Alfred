@@ -29,6 +29,9 @@ namespace Alfred {
             Directory.CreateDirectory(Data);Directory.CreateDirectory(Temp);
             Environment.SetEnvironmentVariable("TEMP",Temp);Environment.SetEnvironmentVariable("TMP",Temp);
             Environment.CurrentDirectory=Root;
+            if(args.Length==1&&(args[0]=="--memory-check"||args[0]=="--wake-check"||args[0]=="--output-check"||args[0]=="--mic-level-check")){
+                ResponseChecks.Run(args[0]);return;
+            }
             if(args.Length>0&&args[0]=="--verify-sources"){
                 Directory.CreateDirectory(Path.Combine(Root,"build"));
                 try{Assets.Probe();}catch(Exception ex){File.WriteAllText(Path.Combine(Root,"build","sources.err"),ex.GetType().Name+(ex is System.Net.WebException?" "+((System.Net.WebException)ex).Status+" "+(((System.Net.WebException)ex).Response==null?"":(((System.Net.HttpWebResponse)((System.Net.WebException)ex).Response).StatusCode.ToString()+" "+((System.Net.WebException)ex).Response.ResponseUri.Host)):""));Environment.ExitCode=1;}return;
@@ -50,7 +53,7 @@ namespace Alfred {
             }
             if(args.Length>0 && args[0]=="--self-test") {
                 Directory.CreateDirectory(Path.Combine(Root,"build"));
-                try {File.WriteAllText(Path.Combine(Root,"build","tests.txt"),Commands.SelfTest()+SpeechInput.SelfTest()+Checks.Run(),Encoding.UTF8);Environment.ExitCode=0;}
+                try {File.WriteAllText(Path.Combine(Root,"build","tests.txt"),Commands.SelfTest()+SpeechInput.SelfTest()+ResponseChecks.Routing()+Environment.NewLine+Checks.Run(),Encoding.UTF8);Environment.ExitCode=0;}
                 catch(Exception ex){File.WriteAllText(Path.Combine(Root,"build","tests.txt"),ex.ToString(),Encoding.UTF8);Environment.ExitCode=1;}return;
             }
             PanelEvent=new EventWaitHandle(false,EventResetMode.AutoReset,"Local\\Alfred.Panel."+IpcId);
@@ -81,7 +84,7 @@ namespace Alfred {
         readonly OrbVisual orbVisual=new OrbVisual();
         SpeechInput speechInput; SpeechSession speechSession;
         readonly SpeechTranscriber speech=new SpeechTranscriber(Program.Root,Program.Temp);
-        int speechStarting; long wakeEndSample=-1;
+        int speechStarting; long wakeEndSample=-1; bool afterCue;
         volatile bool closing,paused;
         volatile bool inputBusy,screenshotBusy;
         readonly DraftSession draft=new DraftSession();
@@ -119,7 +122,7 @@ namespace Alfred {
             menu.Font=new Font("Nirmala UI",10);menu.BackColor=Color.FromArgb(28,32,41);menu.ForeColor=Color.White;menu.ShowImageMargin=false;
             tray.Icon=Native.TrayGlyph();tray.Text="Alfred — বাম ক্লিকে মাইক ও অপশন";tray.Visible=!Program.Diagnostic;tray.MouseClick+=delegate{TrayOptions();};
             menu.Closed+=delegate{menuOpen=false;hover=ClientRectangle.Contains(PointToClient(Cursor.Position));Render();};
-            MouseEnter+=delegate{hover=true;Render();};MouseLeave+=delegate{if(!down){hover=false;Render();}};
+            MouseEnter+=delegate{hover=true;Render();};MouseLeave+=delegate{if(!down){MouseLeave+=delegate{hover=false;Render();};}};
             MouseDown+=OnDown;MouseMove+=OnMove;MouseUp+=OnUp;
             timer.Interval=66;timer.Tick+=OnTick;
             if(Program.Diagnostic)Offscreen(this);
@@ -140,7 +143,7 @@ namespace Alfred {
         public static bool WakePhraseStartsAtUtterance(int offsetMs){return offsetMs!=-1&&offsetMs>=-300&&offsetMs<=1200;}
         void WriteStatus(){try{using(Process current=Process.GetCurrentProcess()){
             SpeechInput input=speechInput;
-            string json=Profile.Json().Serialize(new{version="3.0",state=phase,microphonePaused=paused,
+            string json=Profile.Json().Serialize(new{version="3.1.1",state=phase,microphonePaused=paused,
                 wakeEngineReady=input!=null&&input.Error.Length==0,microphoneLevel=audioLevel,
                 transcribeMs=speech.ElapsedMs,workingSetMB=current.WorkingSet64>>20,timers=timers.Count});
             File.WriteAllText(Path.Combine(Program.Data,"status.json"),json,Encoding.UTF8);
@@ -148,6 +151,7 @@ namespace Alfred {
         void ReadSettings(){
             Rectangle area=Screen.PrimaryScreen.WorkingArea;Location=new Point(area.Right-diameter-18,area.Top+54);
             try{string[] v=File.ReadAllLines(Path.Combine(Program.Data,"position.ini"));Location=Clamp(new Point(Int32.Parse(v[0]),Int32.Parse(v[1])));}catch{}
+            if(!File.Exists(Path.Combine(Program.Data,"speech-language.ini"))&&File.Exists(Path.Combine(Program.Root,"models","ggml-bengali-q5_1.bin")))speechLanguage="bn";
             try{string saved=File.ReadAllText(Path.Combine(Program.Data,"speech-language.ini")).Trim();if(saved=="bn"||saved=="en")speechLanguage=saved;}catch{}
             try{paused=File.ReadAllText(Path.Combine(Program.Data,"microphone-paused.ini")).Trim()=="true";}catch{}
             try{foreach(string line in File.ReadAllLines(Path.Combine(Program.Data,"timers.txt"))){long ticks;if(Int64.TryParse(line,out ticks)&&ticks>=DateTime.MinValue.Ticks&&ticks<=DateTime.MaxValue.Ticks&&timers.Count<8)timers.Add(new DateTime(ticks,DateTimeKind.Utc));}}catch{}
@@ -168,7 +172,7 @@ namespace Alfred {
             if(changed){Native.ShowWindow(Handle,hide?0:4);overlayHidden=hide;}
             if(!hide&&(force||prominent!=overlayProminent))Native.SetWindowPos(Handle,new IntPtr(prominent?-1:-2),Left,Top,Width,Height,0x10|0x40);
             if(!hide&&!prominent&&external)Native.SetWindowPos(Handle,foreground,Left,Top,Width,Height,0x10);
-            overlayProminent=prominent;timer.Interval=hide?275:profile.P.ReduceMotion?120:active?40:85;
+            overlayProminent=prominent;timer.Interval=hide?275:active?40:paused&&!hover?225:profile.P.ReduceMotion?150:100;
             if(changed)WriteStatus();
         }
         Point Clamp(Point p){Rectangle a=Screen.FromPoint(p).WorkingArea;return new Point(Math.Max(a.Left,Math.Min(p.X,a.Right-diameter)),Math.Max(a.Top,Math.Min(p.Y,a.Bottom-diameter)));}
@@ -186,13 +190,20 @@ namespace Alfred {
             var device=noteDevice;audioLevel=device!=null?device.Level:speechInput!=null?speechInput.Level:0;
             if(panel!=null&&!panel.IsDisposed)panel.Level(VoiceOutput.OutputLevel>0?VoiceOutput.OutputLevel:audioLevel);
             if(DateTime.UtcNow>=nextMetricsWrite){
-                nextMetricsWrite=DateTime.UtcNow.AddSeconds(4);
-                if(active==null&&lastChat!=DateTime.MinValue&&(DateTime.UtcNow-lastChat).TotalMinutes>5){
-                    lastChat=DateTime.MinValue;brain.Host.Unload();
-                }
+                nextMetricsWrite=DateTime.UtcNow.AddSeconds(1);
+                RetireModel();
             }
             if(pendingPower.Length>0 && DateTime.UtcNow>=powerDeadline){string action=pendingPower;pendingPower="";LaunchHidden(Path.Combine(Environment.SystemDirectory,"shutdown.exe"),(action=="restart"?"/r":"/s")+" /t 0");}
-            RefreshOverlay(false);if(!overlayHidden)Render();
+            RefreshOverlay(false);
+            if(!overlayHidden&&(!paused||hover||menuOpen||down||active!=null||busy||capturingNote||DateTime.UtcNow<previewUntil))Render();
+        }
+        void RetireModel(){
+            if(lastChat==DateTime.MinValue)return;
+            bool visible=(panel!=null&&panel.Visible&&panel.WindowState!=FormWindowState.Minimized)||
+                         (quick!=null&&!quick.IsDisposed&&quick.Visible);
+            if(LocalHost.Expired((DateTime.UtcNow-lastChat).TotalSeconds,visible,LocalHost.Pressure())){
+                lastChat=DateTime.MinValue;brain.Host.Unload();
+            }
         }
         void StartWake(){
             if(closing||paused||busy||inputBusy||active!=null||Interlocked.CompareExchange(ref speechBusy,0,0)!=0)return;
@@ -200,6 +211,13 @@ namespace Alfred {
             if(speechInput!=null){speechInput.Enabled=profile.P.Wake&&!oneShot;SetState("idle","Hello / Hey / Okay Alfred বলো · Ctrl+Alt+A দিয়েও কথা বলা যায়");return;}
             if(Interlocked.CompareExchange(ref speechStarting,1,0)!=0)return;
             string phrase=profile.P.WakePhrase;int sensitivity=profile.P.Sensitivity;bool wakeEnabled=!oneShot&&profile.P.Wake;
+            if(wakeEnabled&&profile.P.Speak){
+                var p=profile.P;
+                string line=Greeting();
+                ThreadPool.QueueUserWorkItem(delegate{
+                    try{VoiceOutput.Render(line,p);}catch(Exception ex){Ui(delegate{if(!paused)Feed("Voice",ex.Message);});}
+                });
+            }
             int generation=Interlocked.Increment(ref wakeGeneration);SetState("starting","নতুন wake ও voice detector চালু হচ্ছে…");
             ThreadPool.QueueUserWorkItem(delegate{
                 SpeechInput created=null;
@@ -210,8 +228,8 @@ namespace Alfred {
                     created.WakeDetected+=delegate(WakeHit hit){
                         Interlocked.Increment(ref wakeRecognized);Interlocked.Increment(ref wakeAccepted);wakeLastCandidate=hit.Phrase;wakeLastDecision="keyword detected";
                         Ui(delegate{
-                            if(closing||paused||busy||inputBusy||approval||generation!=wakeGeneration)return;
-                            wakeEndSample=Math.Max(0,hit.StartSample-1600);
+                            if(closing||paused||busy||inputBusy||approval||screenshotBusy||generation!=wakeGeneration)return;
+                            wakeEndSample=hit.EndSample;
                             if(replyActive){listenOnReady=true;active.Cancel();}
                             else if(active==null)BeginListen();
                         });
@@ -224,12 +242,15 @@ namespace Alfred {
                         if(listenOnReady){listenOnReady=false;BeginListen();}
                     }});
                 }catch(Exception ex){if(created!=null)created.Dispose();Ui(delegate{if(!closing&&!paused){paused=true;oneShot=false;listenOnReady=false;SetState("error","Voice engine: "+ex.Message);Feed("Voice",ex.Message);}});}
-                finally{Interlocked.Exchange(ref speechStarting,0);}
+                finally{
+                    Interlocked.Exchange(ref speechStarting,0);
+                    Ui(delegate{if(!closing&&!paused&&generation!=wakeGeneration&&speechInput==null)StartWake();});
+                }
             });
         }
         void DisposeWake(){if(speechInput!=null)speechInput.Enabled=false;}
         void EndSpeechSession(){SpeechSession old=speechSession;speechSession=null;if(old!=null)old.Dispose();}
-        void CloseSpeechInput(){Interlocked.Increment(ref wakeGeneration);EndSpeechSession();SpeechInput old;lock(engineGate){old=speechInput;speechInput=null;}if(old!=null)old.Dispose();}
+        void CloseSpeechInput(){wakeEndSample=-1;afterCue=false;Interlocked.Increment(ref wakeGeneration);EndSpeechSession();SpeechInput old;lock(engineGate){old=speechInput;speechInput=null;}if(old!=null)old.Dispose();}
         void Pause(){paused=true;try{if(profile.P.Wake)profile.Change(p=>p.Wake=false);}catch(Exception ex){Feed("Voice",ex.Message);}oneShot=false;listenOnReady=false;followCount=0;if(active!=null)active.Cancel();StopDictation(false);SaveMicrophone();if(job!=null)job.Cancel();speech.Cancel();CloseSpeechInput();SetState("paused","মাইক বন্ধ—শুধু মেনু থেকে হাতে চালু হবে");}
         void Resume(){if(active!=null)return;if(busy){message="কাজ থামছে—একটু অপেক্ষা করো";return;}try{profile.Change(p=>p.Wake=true);if(panel!=null)panel.Reload();paused=false;SaveMicrophone();StartWake();}catch(Exception ex){paused=true;Feed("Voice",ex.Message);}}
         void ContinueListening(){
@@ -263,35 +284,67 @@ namespace Alfred {
             if(speechInput==null){StartWake();Flash("Voice engine প্রস্তুত হচ্ছে—একটু পরে Ctrl+Alt+A চাপো",false);return;}
             if(!dictationSegment&&!continueCurrentCommand){commandRetries=0;retryCommand=false;EndSpeechSession();commandWindow=Native.GetForegroundWindow();uint pid;Native.GetWindowThreadProcessId(commandWindow,out pid);if(pid==(uint)Program.ProcessId)commandWindow=lastExternalWindow;}
             DisposeWake();busy=true;job=new CancellationTokenSource();lastHeard="";CancellationToken token=job.Token;string language=dictationSegment&&!String.IsNullOrEmpty(dictationLanguage)?dictationLanguage:speechLanguage;
+            long keywordEnd=wakeEndSample;wakeEndSample=-1;
+            SpeechInput device=speechInput;
+            bool fresh=afterCue;afterCue=false;
             commandStage="recording";lastCapturePeak=lastCaptureDuration=lastCaptureVoiceFrames=0;lastCaptureHeard=false;lastCommandKind="";
             SetState("recording",dictationSegment?"কথা বলো—খসড়ায় লিখছি · সংশোধন বা ‘এবার পাঠাও’ বলা যাবে":continueCurrentCommand?"আবার শুনছি—কমান্ডটা বলো":"শুনছি—বাংলা বা English কমান্ড বলো");
             ThreadPool.QueueUserWorkItem(delegate{
                 string id=Guid.NewGuid().ToString("N"),audio=Path.Combine(Program.Temp,"speech-"+id+".wav"),output=Path.Combine(Program.Temp,"speech-"+id);
                 try{
-                    SpeechSession current=speechSession;if(current==null){current=wakeEndSample>=0?speechInput.BeginSession(wakeEndSample):speechInput.BeginSession();wakeEndSample=-1;speechSession=current;}
-                    SpeechSegment rec=current.Next(token,dictationSegment?10:15,dictationSegment?0.85:0.75,dictationSegment?90:8);
-                    if(rec==null){Ui(delegate{if(token.IsCancellationRequested||paused)return;if(dictationSegment)StopDictation(true);else{retryCommand=commandRetries<1;Flash(retryCommand?"কথা ধরা পড়েনি—মাইক খোলা আছে, আবার বলো":"কথা আসেনি—আবার ডাকলে শুনব",false);}});return;}
+                    SpeechSession current=speechSession;
+                    if(current==null){
+                        token.ThrowIfCancellationRequested();
+                        current=keywordEnd>=0?device.BeginSession(Math.Max(0,keywordEnd-1280)):
+                            fresh?device.BeginSession(device.CurrentSample):device.BeginSession();
+                        speechSession=current;
+                    }
+                    if(keywordEnd>=0&&!current.HasCommandAfterWake(keywordEnd,token)){
+                        Ui(delegate{if(!token.IsCancellationRequested&&!paused&&!closing)Greet(true);});
+                        return;
+                    }
+                    SpeechSegment rec=current.Next(token,dictationSegment?10:15,dictationSegment?0.85:0.38,dictationSegment?90:6);
+                    if(rec==null){
+                        Ui(delegate{
+                            if(token.IsCancellationRequested||paused)return;
+                            if(dictationSegment)StopDictation(true);
+                            else{
+                                retryCommand=!fresh&&!oneShot&&commandRetries<1;
+                                Flash(device.PeakInput<2?"মাইকে শব্দ খুব কম। Voice → Check mic চাপুন এবং হেডসেটের মিউট সুইচ দেখুন।":
+                                    retryCommand?"কথা ধরা পড়েনি—মাইক খোলা আছে, আবার বলো":"কথা আসেনি—আবার ডাকলে শুনব",false);
+                            }
+                        });
+                        return;
+                    }
                     lastCapturePeak=rec.PeakLevel;lastCaptureDuration=rec.DurationMs;lastCaptureVoiceFrames=rec.VoiceFrames;lastCaptureHeard=rec.Heard;if(token.IsCancellationRequested||closing)return;
                     rec.Save(audio);commandStage="transcribing";Ui(delegate{SetState("processing",dictationSegment?"লেখা তুলছি—বলা চালিয়ে যেতে পারো":"কমান্ড বুঝছি…");});
-                    string text=speech.Transcribe(audio,output,token,language,dictationSegment);if(!dictationSegment){
+                    string text=speech.Transcribe(audio,output,token,language,dictationSegment);
+                    string original=text;
+                    if(!dictationSegment){
                         text=StripWakePrefix(text);
                         if(customWake.Length>0&&text.StartsWith(customWake,StringComparison.OrdinalIgnoreCase))text=text.Substring(customWake.Length).TrimStart(' ',',','.');
                     }
                     Ui(delegate{
-                        if(token.IsCancellationRequested||paused||closing)return;lastHeard=text;Intent parsed=dictationSegment?VoiceActions.ParseDictation(text):Commands.Parse(text);
+                        if(token.IsCancellationRequested||paused||closing)return;
+                        if(!dictationSegment&&String.IsNullOrWhiteSpace(text)){
+                            if(keywordEnd>=0||IsGreeting(original))Greet(!oneShot);
+                            else Feed("Voice","No clear words. Check the microphone level and recognition language.");
+                            return;
+                        }
+                        lastHeard=text;Intent parsed=dictationSegment?VoiceActions.ParseDictation(text):Commands.Parse(text);
                         if(parsed==null){if(dictationSegment)Flash("কথা পরিষ্কার আসেনি—শুনছি, আবার বলো",false);else retryCommand=commandRetries<2;return;}
                         retryCommand=false;commandRetries=0;
                         if(dictationSegment)HandleIntent(parsed);else Accept(text,true);
                         lastCommandKind=parsed.Kind;commandStage="intent parsed";
                     });
                 }catch(OperationCanceledException){}
-                catch(Exception ex){Ui(delegate{if(token.IsCancellationRequested||paused)return;if(dictationSegment)StopDictation(false);commandStage="error";Flash("Voice: "+ex.Message,false);});}
+                catch(Exception ex){Ui(delegate{if(token.IsCancellationRequested||paused)return;if(dictationSegment)StopDictation(false);commandStage="error";Feed("Voice",ex.Message);Flash("Voice: "+ex.Message,false);});}
                 finally{TryDelete(audio);TryDelete(output+".txt");Ui(delegate{busy=false;audioLevel=0;if(job!=null){job.Dispose();job=null;}if(!dictating&&!retryCommand)EndSpeechSession();
                     if(oneShot&&!dictating){oneShot=false;paused=true;retryCommand=false;CloseSpeechInput();if(active==null)SetState("paused","Microphone off");else if(panel!=null)panel.Status(phase,message,true,0,speechLanguage);}
                     ContinueListening();});}
             });
         }
-        public static string StripWakePrefix(string text){return System.Text.RegularExpressions.Regex.Replace(text??"",@"^(?:(?:hello|hey|okay|ok|হ্যালো|হেলো|হেই|ওকে)\s+)?(?:alfred|আলফ্রেড|অ্যালফ্রেড)[,।.!?\s]*(?:(?:bhai|vai|ভাই)[,।.!?\s]+)?","",System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim();}
+        public static string StripWakePrefix(string text){return System.Text.RegularExpressions.Regex.Replace(text??"",@"^(?:(?:hello|hey|hi|okay|ok|হ্যালো|হেলো|হেই|হাই|ওকে)[,।.!?\s]+)?(?:are you there[,।.!?\s]+)?(?:alfred|আলফ্রেড|অ্যালফ্রেড)(?=$|[,।.!?\s])[,।.!?\s]*(?:(?:bhai|vai|ভাই)[,।.!?\s]+)?","",System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim();}
         static void TryDelete(string f){try{if(File.Exists(f))File.Delete(f);}catch{}}
         void DraftAction(Intent i){
             if(inputBusy||screenshotBusy){Flash("আগের কাজ শেষ হলে আবার বলো",false);return;}
@@ -457,7 +510,7 @@ namespace Alfred {
         void SpeakResponse(Intent intent,bool good){
             string line=ButlerLine(intent,good);
             if(good&&intent.Kind=="calculate")line=intent.Label;
-            if(good&&speechLanguage=="bn"&&BanglaSpeech.Available&&!String.IsNullOrWhiteSpace(intent.Label))line=intent.Label;
+            if(good&&(speechLanguage=="bn"||(speechLanguage=="auto"&&HasBengali(lastHeard)))&&BanglaSpeech.Available&&!String.IsNullOrWhiteSpace(intent.Label))line=intent.Label;
             SpeakLine(line);
         }
         void Flash(string text,bool good){Feed(good?"Done":"Status",text);lastResult=text;flashUntil=DateTime.UtcNow.AddSeconds(2);SetState(good?"success":"notice",text);}
@@ -465,7 +518,7 @@ namespace Alfred {
         void ShowOptions(){
             menu.Items.Clear();menu.Items.Add(new ToolStripMenuItem("Alfred · "+(paused?"মাইক বন্ধ":busy?"কাজ করছি":"ডাকের অপেক্ষায়")){Enabled=false});menu.Items.Add(new ToolStripSeparator());
             AddMenu("Alfred  ·  Open workspace",ShowPanel,true);AddMenu("এখন কথা বলো  ·  Ctrl+Alt+A",ManualListen,true);
-            AddMenu("Alfred-এর কণ্ঠ শুনো",delegate{SpeakResponse(new Intent("voice-preview","",""),true);},!busy&&!inputBusy&&!screenshotBusy);
+            AddMenu("Alfred-এর কণ্ঠ শুনো",delegate{SpeakLine("Yes, I'm here.",true);},!busy&&!inputBusy&&!screenshotBusy);
             AddMenu((paused?"মাইক আবার চালু করো":"মাইক বন্ধ রাখো")+"  ·  Ctrl+Alt+M",delegate{if(paused)Resume();else Pause();},true);
             AddMenu("ভাষা: বাংলা / English নিজে শনাক্ত করো"+(speechLanguage=="auto"?" ✓":""),delegate{SetSpeechLanguage("auto");},!busy&&!dictating);
             AddMenu("ভাষা: বাংলা প্রাধান্য"+(speechLanguage=="bn"?" ✓":""),delegate{SetSpeechLanguage("bn");},!busy&&!dictating);

@@ -15,6 +15,7 @@ namespace Alfred {
         readonly List<Turn> turns=new List<Turn>();
         Studio panel;
         CancellationTokenSource active;
+        long lastPeak;
         DateTime lastChat=DateTime.MinValue;
         bool oneShot,listenOnReady,replyActive,approval;
         int followCount;
@@ -25,10 +26,16 @@ namespace Alfred {
                 panel.Submit=delegate(string text){Accept(text,false);};
                 panel.CaptureNote=CaptureNote;
                 panel.Listen=ManualListen;
+                panel.CheckInput=CheckMicrophone;
+                panel.PreviewVoice=delegate(string line,Preferences prefs){
+                    if(busy||active!=null||inputBusy||capturingNote)return;
+                    SpeakLine(line,true,prefs);
+                };
                 panel.Stop=StopAll;
                 panel.Toggle=delegate{if(paused)Resume();else Pause();};
                 panel.Clear=delegate{
                     StopAll();turns.Clear();UpdateQuick("");
+                    if(!replyActive){lastChat=DateTime.MinValue;brain.Host.Unload();}
                     if(quick!=null&&!quick.IsDisposed)foreach(var field in quick.Controls.OfType<TextBox>())field.Clear();
                 };
                 panel.ExitApp=Close;
@@ -54,13 +61,36 @@ namespace Alfred {
             if(panel!=null&&!panel.IsDisposed)panel.Entry(name,value);
         }
         void StopAll(){
-            followCount=0;listenOnReady=false;
+            followCount=0;listenOnReady=false;afterCue=false;wakeEndSample=-1;
             if(active!=null)active.Cancel();
             if(job!=null)job.Cancel();
             speech.Cancel();retryCommand=false;
             if(dictating)StopDictation(false);
             if(oneShot){oneShot=false;Pause();}
             else if(!busy&&!inputBusy&&!paused&&!closing)StartWake();
+        }
+        void CheckMicrophone(){
+            if(active!=null||busy||closing||inputBusy||screenshotBusy)return;
+            if(!paused){panel.Progress("Pause mic before a 3-second level check.");return;}
+            var request=new CancellationTokenSource();active=request;panel.Working(true);
+            var ct=request.Token;capturingNote=true;
+            ThreadPool.QueueUserWorkItem(delegate{
+                string result;
+                try{
+                    using(var mic=new SpeechInput(Path.Combine(Program.Root,"engine","sherpa"),Path.Combine(Program.Root,"models"))){
+                        mic.Enabled=false;mic.Start();noteDevice=mic;
+                        try{
+                            Ui(delegate{SetState("recording","Speak now · 3 seconds · No audio is saved");});
+                            if(ct.WaitHandle.WaitOne(3000))ct.ThrowIfCancellationRequested();
+                            if(mic.CurrentSample<16000||mic.Error!="")throw new IOException("No microphone input. "+mic.Error);
+                            result=mic.PeakInput<2?"Very low signal · Check the headset mute switch and Windows input.":
+                                "Mic peak "+mic.PeakInput+" / 100 · "+(mic.VoiceFrameCount>0?"Speech detected":"No clear speech. Move closer and retry.");
+                        }finally{noteDevice=null;}
+                    }
+                }catch(OperationCanceledException){result="Microphone check stopped.";}
+                catch(Exception ex){result=ex.Message;}
+                Ui(delegate{active=null;capturingNote=false;request.Dispose();AfterWorker();panel.Progress(result);});
+            });
         }
         void ManualListen(){
             if(closing||approval||capturingNote)return;
@@ -100,12 +130,31 @@ namespace Alfred {
                 if(panel!=null)panel.Event(ok?"permission.allow":"permission.deny");return ok;
             }finally{phase=was;approval=false;if(!busy&&!paused&&speechInput!=null)speechInput.Enabled=profile.P.Wake;}
         }
+        internal static bool HasBengali(string text){return Regex.IsMatch(text??"", @"[\u0980-\u09ff]");}
+        internal static bool IsGreeting(string text){
+            return Regex.IsMatch((text??"").Trim(),@"\A(?:(?:hi|hey|hello|ok(?:ay)?|হাই|হ্যালো|হেলো|ওকে)[\s,!.?।]+)?(?:(?:are you there|can you hear me)[\s,!.?।]+)?(?:alfred|আলফ্রেড|অ্যালফ্রেড)[\s,!.?।]*\z|\A(?:hi|hey|hello|are you there|can you hear me|হাই|হ্যালো|হেলো|শুনতে পাচ্ছ|তুমি কি আছো)[\s,!.?।]*\z",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+        }
+        string Greeting(){
+            bool bn=speechLanguage=="bn"||speechLanguage=="auto"&&(profile.P.Bengali||HasBengali(lastHeard));
+            return bn&&BanglaSpeech.Available?"জি, বলুন।":"Yes, I'm here.";
+        }
+        void Greet(bool follow){
+            string line=Greeting();
+            Feed("Alfred",line);SetState("activating",line);
+            if(profile.P.Speak){
+                if(follow){afterCue=true;listenOnReady=true;}
+                SpeakLine(line);
+            }else if(follow){retryCommand=true;commandRetries=0;}
+        }
         void Accept(string raw,bool voice){
             if(closing||approval)return;
             raw=(raw??"").Trim();
             if(raw.Length==0)return;
             if(active!=null||(!voice&&busy)||inputBusy||screenshotBusy){Feed("Status","Finish or stop the current request first.");return;}
             if(raw.Length>3500){Feed("Status","Please use 3,500 characters or fewer.");return;}
+            if(IsGreeting(raw)){
+                Feed("You",raw);lastHeard=raw;Greet(voice&&!oneShot&&!paused);return;
+            }
             bool question=Policy.Dialogue(raw)||raw.StartsWith("?",StringComparison.Ordinal);
             if(raw.StartsWith("?",StringComparison.Ordinal))raw=raw.Substring(1).Trim();
             if(!question&&raw.StartsWith("/",StringComparison.Ordinal)){
@@ -140,7 +189,7 @@ namespace Alfred {
             Turn[] recent=turns.ToArray();
             var request=new CancellationTokenSource();active=request;
             var ct=request.Token;var prefs=profile.P;
-            replyActive=true;lastChat=DateTime.UtcNow;panel.Working(true);
+            replyActive=true;lastChat=DateTime.MinValue;panel.Working(true);
             panel.Entry("Alfred · "+prefs.Model,"");
             SetState("processing","Preparing reply…");
             if(speechInput!=null)speechInput.Enabled=!oneShot&&prefs.Wake;
@@ -159,19 +208,27 @@ namespace Alfred {
                     },ct);
                 }catch(Exception ex){problem=ex.Message;}
                 finally{
+                    long peak=brain.Host.PeakMB;
+                    Ui(delegate{
+                        if(request!=active)return;
+                        lastPeak=peak;
+                        if(ct.IsCancellationRequested||problem!=null||prefs.Model!="Local"||LocalHost.Pressure()||brain.Host.OverBudget()){
+                            brain.Host.Unload();lastChat=DateTime.MinValue;
+                        }else lastChat=DateTime.UtcNow;
+                    });
                     if(output!=null)try{output.Finish();}catch(Exception e){outputWarning=e.Message;}
                 }
                 Ui(delegate{
                     if(active!=request)return;
                     bool stopped=ct.IsCancellationRequested;
-                    active=null;replyActive=false;lastChat=DateTime.UtcNow;request.Dispose();
+                    active=null;replyActive=false;request.Dispose();
                     if(stopped)Feed("Status","Stopped");
                     else if(problem!=null)Feed("Status",problem);
                     else{
                         panel.RecallReply(result);
                         turns.Add(new Turn("user",prompt));turns.Add(new Turn("assistant",result));
                         if(turns.Count>16)turns.RemoveRange(0,2);
-                        panel.Latency(brain.Provider,brain.FirstMs,brain.TotalMs,brain.Host.PeakMB);
+                        panel.Latency(brain.Provider,brain.FirstMs,brain.TotalMs,lastPeak);
                         if(outputWarning!=null)Feed("Voice",outputWarning);
                         if(voice&&!paused&&prefs.Follow&&followCount<2){followCount++;listenOnReady=true;}else followCount=0;
                     }
@@ -180,15 +237,15 @@ namespace Alfred {
                 });
             });
         }
-        void SpeakLine(string line){
-            if(!profile.P.Speak||active!=null||closing||String.IsNullOrEmpty(line))return;
+        void SpeakLine(string line,bool preview=false,Preferences settings=null){
+            if((!preview&&!profile.P.Speak)||active!=null||closing||String.IsNullOrEmpty(line))return;
             var request=new CancellationTokenSource();active=request;
             var ct=request.Token;
             Interlocked.Exchange(ref speechBusy,1);DisposeWake();
             SetState("speaking",line);
             if(panel!=null)panel.Working(true);
             ThreadPool.QueueUserWorkItem(delegate{
-                var voice=new VoiceOutput(profile.P,ct,delegate(string s){if(s.StartsWith("Speech unavailable"))Ui(delegate{Feed("Voice",s);});});
+                var voice=new VoiceOutput(settings??profile.P,ct,delegate(string s){if(s.StartsWith("Speech unavailable"))Ui(delegate{Feed("Voice",s);panel.Progress(s);});});
                 try{voice.Append(line);voice.Finish();}catch(Exception ex){Ui(delegate{Feed("Voice",ex.Message);});}
                 Ui(delegate{
                     if(active==request){active=null;request.Dispose();Interlocked.Exchange(ref speechBusy,0);AfterWorker();}

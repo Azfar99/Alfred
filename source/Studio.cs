@@ -11,8 +11,10 @@ using System.Windows.Forms;
 namespace Alfred {
     sealed class SignalBar:Control {
         readonly int[] points=new int[42];
+        int silentFrames;
         public SignalBar(){DoubleBuffered=true;AccessibleName="Microphone level";}
         public void Add(int level){
+            if(level==0){if(silentFrames>=points.Length)return;silentFrames++;}else silentFrames=0;
             Array.Copy(points,1,points,0,points.Length-1);points[points.Length-1]=level;Invalidate();
         }
         protected override void OnPaint(PaintEventArgs e){
@@ -30,7 +32,8 @@ namespace Alfred {
         static Color Night,Ink,Tile,White,Fog,Blue;
         readonly Profile profile;
         public Action<string> Submit,SaveVoice;
-        public Action Listen,Stop,Toggle,Clear,ExitApp;
+        public Action<string,Preferences> PreviewVoice;
+        public Action Listen,Stop,Toggle,Clear,ExitApp,CheckInput;
         public Action<int> Download;
         readonly Panel rail=new Panel(),workspace=new Panel();
         readonly Label status=new Label(),mic=new Label(),provider=new Label(),activity=new Label(),stats=new Label(),project=new Label();
@@ -43,8 +46,9 @@ namespace Alfred {
         Button send,interrupt,talk,wake;
         TextBox projectName,phrase,cloudKey,cloudName,ollamaName,query;
         ListBox facts,skills;
-        CheckBox remember,speak,follow,mcp;
-        ComboBox language,style,model,voice;
+        CheckBox remember,speak,follow,mcp,deep;
+        bool loadingVoices;
+        ComboBox language,style,model,voice,outputDevice;
         NumericUpDown speed,zoom,threshold;
         string selectedLanguage="auto";
         int page;
@@ -274,20 +278,45 @@ namespace Alfred {
         }
         void Voice(){
             var p=pages[4];language=Choice(p,"Recognition",8,0,220,"Automatic","বাংলা","English");
-            voice=Choice(p,"English speech",249,0,316,"System default");
-            try{using(var synth=new SpeechSynthesizer())foreach(var v in synth.GetInstalledVoices())if(v.Enabled)voice.Items.Add(v.VoiceInfo.Name);}catch{}
-            speak=Check(p,"Read replies aloud · install Bengali output in Models",80);
+            voice=Choice(p,"English speech",249,0,316,"Automatic voice");
+            if(!String.IsNullOrEmpty(profile.P.Voice))voice.Items.Add(profile.P.Voice);
+            speak=Check(p,BanglaSpeech.Available?"Read replies aloud   ·   বাংলা voice ready":"Read replies aloud   ·   install Bengali output in Models",80);
             follow=Check(p,"In wake mode, listen for up to two follow-up questions",118);
             phrase=Field(p,"Optional wake phrase · two English words",8,169,362,29);
             threshold=Number(p,"Sensitivity  0–2",392,169,0,2);
             speed=Number(p,"Speech rate",8,251,-5,5);zoom=Number(p,"Chat size",194,251,10,16);
-            TextAt(p,"The microphone is off by default. Talk records one turn. Enable wake to listen locally until paused. Say “Hey Alfred” or use Ctrl+Alt+A to interrupt. Ctrl+Alt+M toggles wake mode.",8,330,565,88,10,Fog);
-            ButtonAt(p,"Save voice",8,432,154,delegate{
+            deep=Check(p,"Deep voice",277);deep.Left=392;deep.Width=178;
+            outputDevice=Choice(p,"Speaker or headphones",8,319,362,"Windows default");
+            if(!String.IsNullOrEmpty(profile.P.Output))outputDevice.Items.Add(profile.P.Output);
+            ButtonAt(p,"Check mic",392,342,170,delegate{if(CheckInput!=null)CheckInput();});
+            TextAt(p,"Enable wake (Ctrl+Alt+M). Say “Hi Alfred”, “Hello Alfred”, “Okay Alfred” or “Are you there, Alfred?” Give a command immediately or wait for the reply.",8,389,567,76,10,Fog);
+            ButtonAt(p,"Test English",175,473,159,delegate{Preview("Yes, I'm here.");});
+            ButtonAt(p,"বাংলা শুনুন",347,473,164,delegate{Preview("জি, বলুন।");});
+            ButtonAt(p,"Save voice",8,473,154,delegate{
                 string words=phrase.Text.ToLowerInvariant().Trim();
                 WakeSetup.Create(words,(int)threshold.Value,Program.Root);
-                profile.Change(v=>{v.Rate=(int)speed.Value;v.Zoom=(int)zoom.Value;v.Sensitivity=(int)threshold.Value;v.Speak=speak.Checked;v.Follow=follow.Checked;v.Voice=voice.SelectedIndex==0?"":voice.Text;v.WakePhrase=words;});
+                profile.Change(v=>{v.Rate=(int)speed.Value;v.Zoom=(int)zoom.Value;v.Sensitivity=(int)threshold.Value;v.Output=ChosenOutput;v.Deep=deep.Checked;v.Speak=speak.Checked;v.Follow=follow.Checked;v.Voice=voice.SelectedIndex==0?"":voice.Text;v.WakePhrase=words;});
                 SaveVoice(new[]{"auto","bn","en"}[language.SelectedIndex]);Reload();View(0);Entry("Voice","Preferences saved.");
             },true);
+        }
+        string ChosenOutput {get{return outputDevice.SelectedIndex<=0?"":outputDevice.Text;}}
+        void Preview(string text){
+            if(working||PreviewVoice==null)return;
+            PreviewVoice(text,new Preferences{Output=ChosenOutput,Deep=deep.Checked,Rate=(int)speed.Value,Voice=voice.SelectedIndex<=0?"":voice.Text});
+        }
+        async void LoadVoices(){
+            if(loadingVoices)return;
+            loadingVoices=true;
+            try{
+                string[] outputs=await Task.Run(()=>Speaker.Devices());
+                if(IsDisposed)return;
+                foreach(string name in outputs)if(name!=""&&!outputDevice.Items.Contains(name))outputDevice.Items.Add(name);
+                string[] names=await Task.Run(delegate{
+                    using(var synth=new SpeechSynthesizer())
+                        return synth.GetInstalledVoices().Where(v=>v.Enabled&&v.VoiceInfo.Culture.TwoLetterISOLanguageName=="en").Select(v=>v.VoiceInfo.Name).ToArray();
+                });
+                if(!IsDisposed)foreach(string name in names)if(!voice.Items.Contains(name))voice.Items.Add(name);
+            }catch(Exception){loadingVoices=false;if(!IsDisposed)status.Text="Could not list Windows voices. Try Test English.";}
         }
         void Activity(){
             var p=pages[5];
@@ -296,7 +325,8 @@ namespace Alfred {
             ConsoleBox(p,log,122,p.Height-140,"Session activity");
         }
         public void Latency(string engine,long first,long total,long memory){
-            stats.Text=engine+"    ·    First text "+first+" ms    ·    Total "+total+" ms\nModel process peak "+memory+" MB    ·    App "+(Process.GetCurrentProcess().WorkingSet64>>20)+" MB";
+            using(var app=Process.GetCurrentProcess())
+            stats.Text=engine+"    ·    First text "+first+" ms    ·    Total "+total+" ms\nModel process peak "+memory+" MB    ·    App "+(app.WorkingSet64>>20)+" MB";
         }
         public void Reload(){
             var v=profile.P;
@@ -310,7 +340,8 @@ namespace Alfred {
             cloudName.Text=v.CloudModel;ollamaName.Text=v.OllamaModel;
             speed.Value=v.Rate;zoom.Value=v.Zoom;threshold.Value=v.Sensitivity;phrase.Text=v.WakePhrase;
             voice.SelectedIndex=Math.Max(0,voice.Items.IndexOf(v.Voice));
-            speak.Checked=v.Speak;follow.Checked=v.Follow;
+            outputDevice.SelectedIndex=Math.Max(0,outputDevice.Items.IndexOf(v.Output??""));
+            deep.Checked=v.Deep;speak.Checked=v.Speak;follow.Checked=v.Follow;
             provider.Text=v.Model+"    /    "+v.Project+(v.UseMemory&&v.Model=="Local"?"    /    Memory on":"");
             Progress((Assets.ModelReady?"Weights present":"Chat model not installed")+(BanglaSpeech.Available?"    ·    বাংলা speech ready":""));
         }
@@ -319,13 +350,17 @@ namespace Alfred {
             if(page==6&&index!=6)CancelLookup();
             if(page==3&&index!=3)cloudKey.Clear();
             page=index;if(page==0)UpdateWelcome();
+            if(index==4)LoadVoices();
             if(index==6){offset=0;RefreshList();}
             if(index==5&&journal!=null)Guard(delegate{log.Text=journal.Activity();});
+            workspace.SuspendLayout();
             for(int i=0;i<nav.Length;i++){
+                if(i!=page&&!((DeskButton)nav[i]).Selected)continue;
                 ((DeskButton)nav[i]).Selected=i==page;nav[i].TabStop=i==page;
                 nav[i].AccessibleDescription=i==page?"Current view":"Ctrl+"+(i+1);
                 nav[i].BackColor=i==page?Tile:Night;nav[i].ForeColor=i==page?Mint:Fog;pages[i].Visible=i==page;
             }
+            workspace.ResumeLayout(true);
             project.Text=Tr(titles[page]);if(page==0)input.Focus();
         }
         public void Status(string state,string message,bool paused,int level,string lang){
@@ -335,7 +370,7 @@ namespace Alfred {
             if(lang!=selectedLanguage){selectedLanguage=lang;language.SelectedIndex=lang=="bn"?1:lang=="en"?2:0;}
             Level(level);
         }
-        public void Level(int level){meter.Add(muted?0:level);}
+        public void Level(int level){if(Visible&&WindowState!=FormWindowState.Minimized)meter.Add(muted&&VoiceOutput.OutputLevel==0?0:level);}
         public void Working(bool value){
             if(journal!=null)pages[6].Enabled=!value&&!storing;
             pages[7].Enabled=!value;
@@ -386,6 +421,15 @@ namespace Alfred {
                         image.Save(Path.Combine(Program.Root,"build","ui"+i+".png"),System.Drawing.Imaging.ImageFormat.Png);
                     }
                 }
+                long[] times=new long[180];
+                for(int i=0;i<times.Length;i++){
+                    var watch=Stopwatch.StartNew();int index=i%9;
+                    app.View(index);Application.DoEvents();
+                    if(!app.pages[index].Visible||app.pages.Count(x=>x.Visible)!=1)throw new Exception("Stale page");
+                    times[i]=watch.ElapsedMilliseconds;
+                }
+                Array.Sort(times);
+                File.WriteAllText(Path.Combine(Program.Root,"build","switches.txt"),"PASS 180 view changes. p50_ms="+times[89]+" p95_ms="+times[170]+" max_ms="+times[179]);
                 app.View(0);app.Theme(true);
                 if(app.BackColor!=light[0])throw new Exception("Daylight");
                 using(var preview=new Bitmap(app.Width,app.Height)){

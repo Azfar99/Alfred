@@ -71,6 +71,12 @@ namespace Alfred {
                     turns.Clear();
                     panel.Restore(new Journal(Program.Data).Open(profile.P.Project,id));
                     if(turns.Count!=2)throw new Exception("History");
+                    if(brain.Host.Loaded)using(var worker=Process.GetProcessById(brain.Host.Child)){
+                        var idle=Stopwatch.StartNew();
+                        do{RetireModel();await Task.Delay(100);}while(!worker.HasExited&&idle.Elapsed.TotalSeconds<24);
+                        if(!worker.HasExited)throw new Exception("Idle model was retained");
+                        test("PASS real idle process release. wait_ms="+idle.ElapsedMilliseconds);
+                    }
                     textBox.Text="?List the first 200 numbers in order, one per line.";((Button)quick.AcceptButton).PerformClick();
                     await Task.Delay(160);
                     sw.Restart();StopAll();await WaitForReply();

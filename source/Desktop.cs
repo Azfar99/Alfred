@@ -30,7 +30,8 @@ namespace Alfred {
             {"Close window to exit Alfred","উইন্ডো বন্ধ করলে অ্যাপ বন্ধ হবে"},{"Guide","সহায়িকা"},
             {"Use this project's memories in local answers","লোকাল উত্তরে এই প্রকল্পের স্মৃতি ব্যবহার করুন"},
             {"Remove key","চাবি সরান"},{"Forget all","সব ভুলুন"},{"Forget selected","নির্বাচিতটি ভুলুন"},{"Export all","রপ্তানি"},
-            {"Speech rate","কথার গতি"},{"Chat size","লেখার আকার"},{"Recognition","ভাষা শনাক্তকরণ"},{"English speech","ইংরেজি কণ্ঠ"}
+            {"Speech rate","কথার গতি"},{"Chat size","লেখার আকার"},{"Recognition","ভাষা শনাক্তকরণ"},{"English speech","ইংরেজি কণ্ঠ"},
+            {"Deep voice","গভীর কণ্ঠ"},{"Test English","ইংরেজি শুনুন"},{"Check mic","মাইক পরীক্ষা"},{"Speaker or headphones","স্পিকার বা হেডফোন"}
         };
         string Tr(string s){string value;return profile.P.Bengali&&bengali.TryGetValue(s,out value)?value:s;}
         void Localize(Control parent){
