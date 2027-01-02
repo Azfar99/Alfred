@@ -14,7 +14,25 @@ namespace Alfred {
         Process process;
         string url,key;
         bool disposed;
-        public long PeakMB {get{lock(gate){try{return process.PeakWorkingSet64>>20;}catch{return 0;}}}}
+        public bool Loaded {get{lock(gate)return process!=null&&!process.HasExited;}}
+        public int Child {get{lock(gate)return process==null?0:process.Id;}}
+        public long CurrentMB {get{lock(gate){if(process==null)return 0;process.Refresh();return process.WorkingSet64>>20;}}}
+        public long CommittedMB {get{lock(gate){if(process==null)return 0;process.Refresh();return process.PrivateMemorySize64>>20;}}}
+        // The caller marks the model idle only after the final HTTP read. Never
+        // evict while generating, even if a long answer outlives this interval.
+        public static bool Expired(double seconds,bool visible,bool pressure){
+            return pressure||seconds>=(visible?20:5);
+        }
+        public bool OverBudget(){
+            // A soft retirement point between turns. This never cuts off generation
+            // and never forces Windows to page out a live working set.
+            try{return CurrentMB>1024||CommittedMB>5632;}catch(InvalidOperationException){return true;}
+        }
+        public static bool Pressure(){
+            try{return new Microsoft.VisualBasic.Devices.ComputerInfo().AvailablePhysicalMemory<2147483648UL;}
+            catch{return false;}
+        }
+        public long PeakMB {get{lock(gate){try{if(process==null)return 0;process.Refresh();return process.PeakWorkingSet64>>20;}catch{return 0;}}}}
         public string Key {get{return key;}}
         public string Start(CancellationToken cancel,Action<string> state){
             lock(gate){
@@ -31,9 +49,15 @@ namespace Alfred {
                     string origin="http://127.0.0.1:"+port;
                     key=Guid.NewGuid().ToString("N")+Guid.NewGuid().ToString("N");
                     var info=new ProcessStartInfo(exe,"-m \""+Assets.Model+"\" -a alfred --host 127.0.0.1 --port "+port+
-                        " -c 8192 -np 1 -t 5 -ngl "+layers+" --reasoning off --no-webui --no-slots --no-warmup --no-mmproj"){
+                        " -c 8192 -np 1 -b 128 -ub 32 --cache-ram 0 --ctx-checkpoints 0 --threads-http 2 --poll 0 --poll-batch 0 -tb 4 -t 5 -ngl "+layers+
+                        (layers==0?" --no-repack":" --load-mode none --no-repack")+" --reasoning off --no-webui --no-slots --no-warmup --no-mmproj"){
                         UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=Path.GetDirectoryName(exe),
                         RedirectStandardError=true,RedirectStandardOutput=true};
+                    // Keep weights on the GPU and avoid a large host-visible allocation during upload.
+                    if(layers>0){
+                        info.EnvironmentVariables["GGML_VK_DISABLE_HOST_VISIBLE_VIDMEM"]="1";
+                        info.EnvironmentVariables["GGML_VK_SUBALLOCATION_BLOCK_SIZE"]="67108864";
+                    }
                     info.EnvironmentVariables["LLAMA_API_KEY"]=key;
                     info.EnvironmentVariables["LLAMA_CACHE"]=Program.Temp;
                     info.EnvironmentVariables["CUDA_CACHE_PATH"]=Program.Temp;
@@ -41,12 +65,12 @@ namespace Alfred {
                     info.EnvironmentVariables["APPDATA"]=Program.Temp;
                     info.EnvironmentVariables["XDG_CACHE_HOME"]=Program.Temp;
                     info.EnvironmentVariables["__GL_SHADER_DISK_CACHE_PATH"]=Program.Temp;
-                    process=Process.Start(info);
+                    process=Process.Start(info);ChildLifetime.Track(process);
                     process.BeginErrorReadLine();process.BeginOutputReadLine();
                     try{
                         var sw=Stopwatch.StartNew();
                         while(!process.HasExited&&sw.Elapsed.TotalSeconds<100){
-                            if(cancel.WaitHandle.WaitOne(200))cancel.ThrowIfCancellationRequested();
+                            if(cancel.WaitHandle.WaitOne(75))cancel.ThrowIfCancellationRequested();
                             try{
                                 var check=(HttpWebRequest)WebRequest.Create(origin+"/v1/models");
                                 check.Timeout=1250;check.ReadWriteTimeout=1250;check.Proxy=null;check.AllowAutoRedirect=false;
@@ -67,7 +91,13 @@ namespace Alfred {
             try{if(!process.HasExited){process.Kill();process.WaitForExit(2000);}}catch(InvalidOperationException){}
             finally{process.Dispose();process=null;}
         }
-        public void Unload(){lock(gate)StopLocked();}
+        public void Unload(){
+            Process old;
+            lock(gate){old=process;process=null;url=null;}
+            if(old!=null)ThreadPool.QueueUserWorkItem(delegate{
+                using(old)try{if(!old.HasExited){old.Kill();old.WaitForExit(2000);}}catch(InvalidOperationException){}
+            });
+        }
         public void Dispose(){lock(gate){disposed=true;StopLocked();}}
     }
 
