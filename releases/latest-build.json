@@ -1,10 +1,10 @@
 {
-  "version": "3.1.0",
+  "version": "3.1.1",
   "channel": "candidate",
-  "setup": "Alfred-3.1.0-Windows-x64-Portable-Setup.exe",
-  "bytes": 218939392,
-  "sha256": "35df3e69b38dae74595bcd20a13d4c956ef1f8f99b318415a81bb1dd4f94059c",
-  "manifest": "Alfred-3.1.0-Windows-x64-Portable-Setup.exe.manifest.json",
-  "payloadFiles": 54,
+  "setup": "Alfred-3.1.1-Windows-x64-Portable-Setup.exe",
+  "bytes": 219060224,
+  "sha256": "01cd02b44c484a6837fa4eea896fcde906dafb876bd045c45f1540c7e041d3d7",
+  "manifest": "Alfred-3.1.1-Windows-x64-Portable-Setup.exe.manifest.json",
+  "payloadFiles": 55,
   "signed": false
 }

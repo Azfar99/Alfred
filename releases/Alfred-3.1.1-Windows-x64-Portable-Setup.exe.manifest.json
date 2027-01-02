@@ -1,10 +1,10 @@
 {
-  "version": "3.1.0",
+  "version": "3.1.1",
   "files": [
     {
       "path": "Alfred.exe",
-      "size": 342016,
-      "sha256": "2ecafc635940da2801dcc460b01f71f3d11d3ce98621fcd3551a127d5d01ad6c"
+      "size": 403968,
+      "sha256": "7c6defd403e549bbae8d9bdfe6f05a25495eafb168a55c5a2ae50a7c97d41b5c"
     },
     {
       "path": "COMMANDS-BN.txt",
@@ -13,13 +13,13 @@
     },
     {
       "path": "README.md",
-      "size": 4225,
-      "sha256": "a39fbe1763135772eb2867795607125c2a4bd5d7c86612ea8e280a36e59d16d8"
+      "size": 6549,
+      "sha256": "3fdc6537a296d351b98c1588ef8f7dc4ab421d20f013e1354e8ffe29fb83ca4f"
     },
     {
       "path": "docs/workspace.png",
-      "size": 47760,
-      "sha256": "4eda85942d03b8a6150c57bc62fa5408d11cd518cc581451fc17b51488bacb69"
+      "size": 112199,
+      "sha256": "05dd0a4962dbc7d91394ae80826ee125feae01ef51bc8e073f13b468bfb8a124"
     },
     {
       "path": "installer/THIRD-PARTY-NOTICES.txt",
@@ -43,8 +43,8 @@
     },
     {
       "path": "models/wake/keywords.txt",
-      "size": 184,
-      "sha256": "c5acbcf7f0c970a3a732d72bea59e567a4ecac8f7c07c46a635e2d1dba905dd4"
+      "size": 375,
+      "sha256": "1f6aa6d6661338524112202d21c4e2dcd3d5558158cb5c1383a84567d18b3509"
     },
     {
       "path": "models/wake/tokens.txt",
@@ -193,8 +193,8 @@
     },
     {
       "path": "docs/CHANGELOG.md",
-      "size": 3294,
-      "sha256": "7d76512441903bff866d4600dde766241c7ad245d08684d62edc1bf1c58683d9"
+      "size": 3828,
+      "sha256": "d3815c06bd874233c22624d70d8e43de9d3078a5635ea8dd337e3917027f5ccf"
     },
     {
       "path": "docs/DATABASE_ARCHITECTURE.md",
@@ -213,8 +213,8 @@
     },
     {
       "path": "docs/FEATURE_STATUS.md",
-      "size": 5157,
-      "sha256": "3b7aa9928ff1264526d1800387b271b36aaecc6daa39eca1058d64587dde8b4b"
+      "size": 5270,
+      "sha256": "abaf54b27a21b405e78fcbe6051473c4591901a1392bf7a925b454c3260f1e1e"
     },
     {
       "path": "docs/IMPLEMENTATION_MATRIX.md",
@@ -253,23 +253,28 @@
     },
     {
       "path": "docs/TESTING_REPORT.md",
-      "size": 4694,
-      "sha256": "e0e548326fbd904d0f5414823fa603528a21148842458c6601032b92ed634c99"
+      "size": 10125,
+      "sha256": "aa9b95b279ab13db407db7f410dbd54c6a3cd17820b9d1472563f2593206bad5"
     },
     {
       "path": "docs/UI_UX_DESIGN_SPECIFICATION.md",
-      "size": 3599,
-      "sha256": "298a2fedd7b8dcf65fd8d32f28039e91f4fedb4bb080340c04e2920d9ebcfbf4"
+      "size": 4781,
+      "sha256": "f7d0eebf44d7f5c10b7217a1289d944be3f32fa3f6fd56388a58734cd1425966"
     },
     {
       "path": "docs/USER_GUIDE.md",
-      "size": 10051,
-      "sha256": "561f4cd249849d40f2f7c7233e184c73e06950bf318ed22d07e08a059a23dfb0"
+      "size": 15376,
+      "sha256": "ad05f08ceb56c29b37603c3b219b8ff1452ec9a456a5a24a6b5712395125caac"
     },
     {
       "path": "docs/VOICE_BENCHMARKS.md",
       "size": 4069,
       "sha256": "c13905c9249f835e5e02f0e694170a7de7dfac3e45c4f080ca6fcedc5b32648e"
+    },
+    {
+      "path": "Uninstall.exe",
+      "size": 24576,
+      "sha256": "bd748e0c332ceade4cb92a29a99c40bfd21c541c3c4f22c75b7234aeb252b2be"
     }
   ]
 }
